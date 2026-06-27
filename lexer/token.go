@@ -59,20 +59,27 @@ const (
 )
 
 var keywords = map[string]Type{
-	"vr":    VARIABLE,
-	"fn":    FUNCTION,
+	// declarations
+	"vr": VARIABLE,
+	"fn": FUNCTION,
+
+	// flow control
 	"if":    IF,
 	"eif":   ELSEIF,
 	"else":  ELSE,
 	"for":   FOR,
 	"while": WHILE,
 	"ret":   RETURN,
+
+	// literals
 	"true":  TRUE,
 	"false": FALSE,
+
+	// variable types
 	"int":   INTEGER,
 	"str":   STRING,
-	"flt":   FLOAT,
-	"bln":   BOOLEAN,
+	"float": FLOAT,
+	"bool":  BOOLEAN,
 }
 
 func LookupIdent(word string) Type {
