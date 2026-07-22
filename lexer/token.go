@@ -41,7 +41,8 @@ const (
 	// assignment
 	ASSIGN = "="
 	EQ     = "=="
-	NOT_EQ = "!"
+	NOT_EQ = "!="
+	NOT	   = "!"
 
 	// math
 	ADDITION    = "+"
