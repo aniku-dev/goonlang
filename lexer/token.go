@@ -40,7 +40,7 @@ const (
 
 	// assignment
 	ASSIGN = "="
-	EQ     = "=  ="
+	EQ     = "=="
 	NOT_EQ = "!"
 
 	// math
