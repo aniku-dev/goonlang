@@ -38,17 +38,19 @@ const (
 	 * operators below
 	 */
 
-	// assignment
-	ASSIGN = "="
-	EQ     = "=="
-	NOT_EQ = "!="
-	NOT	   = "!"
+	// assignment/comparison
+	ASSIGN 	 = "="
+	EQ     	 = "=="
+	NOT_EQ 	 = "!="
+	NOT	   	 = "!"
+	EQ_OVER  = ">="
+	EQ_UNDER = "<="
 
 	// math
 	ADDITION    = "+"
 	SUBTRACTION = "-"
 	MULTIPLY    = "*"
-	DIVISION    = ":"
+	DIVISION    = "/"
 
 	// syntax
 	LPAREN  = "("
