@@ -34,8 +34,6 @@ Or run without building an executable:
 go run . run examples/hello.goon
 ```
 
-The same CLI is also available from `go run ./cmd/goonlang`.
-
 ## Language sketch
 
 ```goonlang
