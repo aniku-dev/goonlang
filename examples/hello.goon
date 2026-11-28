@@ -1,0 +1,6 @@
+# A minimal program with a default argument and interpolated string.
+fn greet(name = "World") {
+    puts "Hello, #{name}!"
+}
+
+greet()
