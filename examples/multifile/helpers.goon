@@ -1,0 +1,10 @@
+# Imports expose functions through the module and selective-import forms.
+get math
+
+fn multiply(left, right) {
+    left * right
+}
+
+fn area(radius) {
+    math.pi * radius * radius
+}

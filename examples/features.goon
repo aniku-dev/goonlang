@@ -1,0 +1,45 @@
+# This example exercises core language features without external dependencies.
+const STEP = 2
+
+typ Counter {
+    count: Int = 0
+
+    fn increment(amount = STEP) {
+        me.count += amount
+        me.count
+    }
+}
+
+fn even_numbers(limit) {
+    for number in 0..limit {
+        if number % 2 == 0 {
+            yield number
+        }
+    }
+}
+
+counter = Counter()
+counter.increment()
+counter.increment(3)
+puts "Counter: #{counter.count}"
+
+values = even_numbers(8)
+puts "Even values: #{values}"
+puts "Doubled: #{values.map(fn(value) = value * 2)}"
+
+match counter.count {
+    case 6 {
+        puts "The counter reached six"
+    }
+    case _ {
+        puts "The counter has another value"
+    }
+}
+
+try {
+    raise "handled example error"
+} catch error {
+    puts error.message
+} final {
+    puts "cleanup always runs"
+}

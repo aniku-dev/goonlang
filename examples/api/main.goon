@@ -1,0 +1,20 @@
+# Run with: goonlang run examples/api/main.goon
+# Then request GET /health, GET /users/42?view=full, or POST /echo with JSON.
+get net.http as http
+
+app = http.Server()
+
+app.get("/health", fn(req, res) {
+    res.json({status: "ok"})
+})
+
+app.get("/users/{id}", fn(req, res) {
+    res.json({id: req.param("id"), query: req.query})
+})
+
+app.post("/echo", fn(req, res) {
+    body = req.json()
+    res.json({echo: body})
+})
+
+app.listen(8080)

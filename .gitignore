@@ -1,0 +1,5 @@
+# Local compiler artifacts and Go tooling output.
+/goonlang.exe
+/goonlang
+/dist/
+*.test

@@ -1,0 +1,11 @@
+get helpers
+from helpers get multiply as times
+
+fn main() {
+    values = [2, 3, 4]
+    doubled = values.map(fn(value) = times(value, 2))
+    puts "Doubled values: #{doubled}"
+    puts "Area: #{helpers.area(5)}"
+}
+
+main()
