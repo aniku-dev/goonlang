@@ -15,36 +15,36 @@ func NewEnvironment(parent *Environment, modulePath string) *Environment {
 	return &Environment{Values: map[string]Value{}, Consts: map[string]bool{}, Parent: parent, ModulePath: modulePath}
 }
 
-func (e *Environment) Define(name string, value Value, constant bool) {
-	e.Values[name] = value
+func (environment *Environment) Define(name string, value Value, constant bool) {
+	environment.Values[name] = value
 	if constant {
-		e.Consts[name] = true
+		environment.Consts[name] = true
 	}
 }
 
-func (e *Environment) Get(name string) (Value, bool) {
-	if value, ok := e.Values[name]; ok {
+func (environment *Environment) Get(name string) (Value, bool) {
+	if value, ok := environment.Values[name]; ok {
 		return value, true
 	}
-	if e.Parent != nil {
-		return e.Parent.Get(name)
+	if environment.Parent != nil {
+		return environment.Parent.Get(name)
 	}
 	return nil, false
 }
 
-func (e *Environment) Assign(name string, value Value) error {
-	if _, ok := e.Values[name]; ok {
-		if e.Consts[name] {
+func (environment *Environment) Assign(name string, value Value) error {
+	if _, ok := environment.Values[name]; ok {
+		if environment.Consts[name] {
 			return fmt.Errorf("cannot reassign constant %q", name)
 		}
-		e.Values[name] = value
+		environment.Values[name] = value
 		return nil
 	}
-	if e.Parent != nil {
-		if _, exists := e.Parent.Get(name); exists {
-			return e.Parent.Assign(name, value)
+	if environment.Parent != nil {
+		if _, exists := environment.Parent.Get(name); exists {
+			return environment.Parent.Assign(name, value)
 		}
 	}
-	e.Values[name] = value
+	environment.Values[name] = value
 	return nil
 }

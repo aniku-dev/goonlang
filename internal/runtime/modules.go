@@ -12,15 +12,15 @@ import (
 	"goonlang/internal/syntax/token"
 )
 
-func (i *Interpreter) importModule(name string, from *Environment, at token.Token) (*Module, error) {
-	if standard, ok := i.stdModules[name]; ok {
+func (interpreter *Interpreter) importModule(name string, from *Environment, at token.Token) (*Module, error) {
+	if standard, ok := interpreter.stdModules[name]; ok {
 		return standard, nil
 	}
-	path, err := i.resolveModule(name, from.ModulePath)
+	path, err := interpreter.resolveModule(name, from.ModulePath)
 	if err != nil {
 		return nil, runtimeErr(at, err.Error())
 	}
-	if record, ok := i.modules[path]; ok {
+	if record, ok := interpreter.modules[path]; ok {
 		// Publishing the module record before evaluation makes circular imports
 		// terminate and lets the cycle see names initialized so far.
 		return record.Module, nil
@@ -29,27 +29,27 @@ func (i *Interpreter) importModule(name string, from *Environment, at token.Toke
 	if err != nil {
 		return nil, runtimeErr(at, "cannot read module "+name+": "+err.Error())
 	}
-	moduleEnv := NewEnvironment(i.Globals, path)
+	moduleEnv := NewEnvironment(interpreter.Globals, path)
 	module := &Module{Values: moduleEnv.Values}
 	record := &moduleRecord{Module: module, Env: moduleEnv, Loading: true}
-	i.modules[path] = record
-	if _, err = i.RunSource(path, string(source), moduleEnv); err != nil {
-		delete(i.modules, path)
+	interpreter.modules[path] = record
+	if _, err = interpreter.RunSource(path, string(source), moduleEnv); err != nil {
+		delete(interpreter.modules, path)
 		return nil, err
 	}
 	record.Loading = false
 	return module, nil
 }
 
-func (i *Interpreter) resolveModule(name, importer string) (string, error) {
+func (interpreter *Interpreter) resolveModule(name, importer string) (string, error) {
 	modulePath := filepath.FromSlash(strings.ReplaceAll(name, ".", "/"))
 	directPath := strings.ReplaceAll(name, ".", string(os.PathSeparator))
 	baseDirs := []string{}
 	if importer != "" {
 		baseDirs = append(baseDirs, filepath.Dir(importer))
 	}
-	if i.RootDir != "" {
-		baseDirs = append(baseDirs, i.RootDir)
+	if interpreter.RootDir != "" {
+		baseDirs = append(baseDirs, interpreter.RootDir)
 	}
 	seen := map[string]bool{}
 	for _, dir := range baseDirs {
@@ -69,5 +69,5 @@ func (i *Interpreter) resolveModule(name, importer string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("module %q was not found next to %s or in %s", name, importer, i.RootDir)
+	return "", fmt.Errorf("module %q was not found next to %s or in %s", name, importer, interpreter.RootDir)
 }

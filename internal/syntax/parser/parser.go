@@ -28,165 +28,165 @@ type Parser struct {
 }
 
 func Parse(name string, tokens []token.Token) (*ast.Program, error) {
-	p := &Parser{name: name, tokens: tokens}
+	parser := &Parser{name: name, tokens: tokens}
 	program := &ast.Program{}
-	for !p.checkKind("EOF") {
-		p.skipSeparators()
-		if p.checkKind("EOF") {
+	for !parser.checkKind("EOF") {
+		parser.skipSeparators()
+		if parser.checkKind("EOF") {
 			break
 		}
-		stmt, err := p.statement()
+		stmt, err := parser.statement()
 		if err != nil {
 			return nil, err
 		}
 		program.Statements = append(program.Statements, stmt)
-		p.endStatement()
+		parser.endStatement()
 	}
 	return program, nil
 }
 
-func (p *Parser) current() token.Token  { return p.tokens[p.cur] }
-func (p *Parser) previous() token.Token { return p.tokens[p.cur-1] }
-func (p *Parser) peek(offset int) token.Token {
-	idx := p.cur + offset
-	if idx >= len(p.tokens) {
-		return p.tokens[len(p.tokens)-1]
+func (parser *Parser) current() token.Token  { return parser.tokens[parser.cur] }
+func (parser *Parser) previous() token.Token { return parser.tokens[parser.cur-1] }
+func (parser *Parser) peek(offset int) token.Token {
+	idx := parser.cur + offset
+	if idx >= len(parser.tokens) {
+		return parser.tokens[len(parser.tokens)-1]
 	}
-	return p.tokens[idx]
+	return parser.tokens[idx]
 }
-func (p *Parser) checkKind(kind string) bool { return p.current().Kind == kind }
-func (p *Parser) check(text string) bool     { return p.current().Text == text }
-func (p *Parser) match(text string) bool {
-	if p.check(text) {
-		p.cur++
+func (parser *Parser) checkKind(kind string) bool { return parser.current().Kind == kind }
+func (parser *Parser) check(text string) bool     { return parser.current().Text == text }
+func (parser *Parser) match(text string) bool {
+	if parser.check(text) {
+		parser.cur++
 		return true
 	}
 	return false
 }
-func (p *Parser) matchKind(kind string) bool {
-	if p.checkKind(kind) {
-		p.cur++
+func (parser *Parser) matchKind(kind string) bool {
+	if parser.checkKind(kind) {
+		parser.cur++
 		return true
 	}
 	return false
 }
-func (p *Parser) expect(text, message string) (token.Token, error) {
-	if p.check(text) {
-		t := p.current()
-		p.cur++
-		return t, nil
+func (parser *Parser) expect(text, message string) (token.Token, error) {
+	if parser.check(text) {
+		currentToken := parser.current()
+		parser.cur++
+		return currentToken, nil
 	}
-	return token.Token{}, p.errorAt(p.current(), message)
+	return token.Token{}, parser.errorAt(parser.current(), message)
 }
-func (p *Parser) expectIdent(message string) (token.Token, error) {
-	t := p.current()
-	if t.Kind != "IDENT" || reserved[t.Text] {
-		return token.Token{}, p.errorAt(t, message)
+func (parser *Parser) expectIdent(message string) (token.Token, error) {
+	currentToken := parser.current()
+	if currentToken.Kind != "IDENT" || reserved[currentToken.Text] {
+		return token.Token{}, parser.errorAt(currentToken, message)
 	}
-	p.cur++
-	return t, nil
+	parser.cur++
+	return currentToken, nil
 }
-func (p *Parser) errorAt(t token.Token, message string) error {
-	return fmt.Errorf("%s:%d:%d: syntax error: %s", p.name, t.Line, t.Column, message)
+func (parser *Parser) errorAt(sourceToken token.Token, message string) error {
+	return fmt.Errorf("%s:%d:%d: syntax error: %s", parser.name, sourceToken.Line, sourceToken.Column, message)
 }
-func (p *Parser) skipSeparators() {
-	for p.checkKind("NEWLINE") || p.check(";") {
-		p.cur++
+func (parser *Parser) skipSeparators() {
+	for parser.checkKind("NEWLINE") || parser.check(";") {
+		parser.cur++
 	}
 }
-func (p *Parser) endStatement() {
-	for p.checkKind("NEWLINE") || p.check(";") {
-		p.cur++
+func (parser *Parser) endStatement() {
+	for parser.checkKind("NEWLINE") || parser.check(";") {
+		parser.cur++
 	}
 }
 
-func (p *Parser) statement() (ast.Stmt, error) {
-	start := p.current()
+func (parser *Parser) statement() (ast.Stmt, error) {
+	start := parser.current()
 	switch start.Text {
 	case "fn":
-		return p.functionDeclaration(false)
+		return parser.functionDeclaration(false)
 	case "async":
-		p.cur++
-		if _, err := p.expect("fn", "expected fn after async"); err != nil {
+		parser.cur++
+		if _, err := parser.expect("fn", "expected fn after async"); err != nil {
 			return nil, err
 		}
-		p.cur-- // Let the shared declaration parser consume the fn token.
-		return p.functionDeclaration(true)
+		parser.cur-- // Let the shared declaration parser consume the fn token.
+		return parser.functionDeclaration(true)
 	case "typ":
-		return p.typeDeclaration()
+		return parser.typeDeclaration()
 	case "if":
-		return p.ifStatement()
+		return parser.ifStatement()
 	case "for":
-		return p.forStatement()
+		return parser.forStatement()
 	case "while":
-		return p.whileStatement()
+		return parser.whileStatement()
 	case "ret":
-		p.cur++
-		if p.atStatementEnd() {
+		parser.cur++
+		if parser.atStatementEnd() {
 			return &ast.ReturnStmt{Token: start}, nil
 		}
-		value, err := p.expression(0)
+		value, err := parser.expression(0)
 		return &ast.ReturnStmt{Token: start, Value: value}, err
 	case "stop":
-		p.cur++
+		parser.cur++
 		return &ast.BreakStmt{Token: start}, nil
 	case "next":
-		p.cur++
+		parser.cur++
 		return &ast.ContinueStmt{Token: start}, nil
 	case "get":
-		return p.importStatement()
+		return parser.importStatement()
 	case "from":
-		return p.fromImportStatement()
+		return parser.fromImportStatement()
 	case "raise":
-		p.cur++
-		value, err := p.expression(0)
+		parser.cur++
+		value, err := parser.expression(0)
 		return &ast.RaiseStmt{Token: start, Value: value}, err
 	case "try":
-		return p.tryStatement()
+		return parser.tryStatement()
 	case "match":
-		return p.matchStatement()
+		return parser.matchStatement()
 	case "yield":
-		p.cur++
+		parser.cur++
 		var value ast.Expr
 		var err error
-		if !p.atStatementEnd() {
-			value, err = p.expression(0)
+		if !parser.atStatementEnd() {
+			value, err = parser.expression(0)
 		}
 		return &ast.YieldStmt{Token: start, Value: value}, err
 	case "with":
-		return p.withStatement()
+		return parser.withStatement()
 	case "const":
-		p.cur++
-		name, err := p.expectIdent("expected a name after const")
+		parser.cur++
+		name, err := parser.expectIdent("expected a name after const")
 		if err != nil {
 			return nil, err
 		}
-		if _, err = p.expect("=", "expected = after constant name"); err != nil {
+		if _, err = parser.expect("=", "expected = after constant name"); err != nil {
 			return nil, err
 		}
-		value, err := p.expression(0)
+		value, err := parser.expression(0)
 		return &ast.VarDecl{Token: start, Name: name.Text, Value: value, Constant: true}, err
 	case "puts":
-		p.cur++
+		parser.cur++
 		args := []ast.Argument{}
-		if p.match("(") {
-			if !p.check(")") {
+		if parser.match("(") {
+			if !parser.check(")") {
 				for {
-					arg, err := p.expression(0)
+					arg, err := parser.expression(0)
 					if err != nil {
 						return nil, err
 					}
 					args = append(args, ast.Argument{Value: arg})
-					if !p.match(",") {
+					if !parser.match(",") {
 						break
 					}
 				}
 			}
-			if _, err := p.expect(")", "expected ) after puts arguments"); err != nil {
+			if _, err := parser.expect(")", "expected ) after puts arguments"); err != nil {
 				return nil, err
 			}
-		} else if !p.atStatementEnd() {
-			arg, err := p.expression(0)
+		} else if !parser.atStatementEnd() {
+			arg, err := parser.expression(0)
 			if err != nil {
 				return nil, err
 			}
@@ -195,381 +195,381 @@ func (p *Parser) statement() (ast.Stmt, error) {
 		return &ast.ExprStmt{Token: start, Expression: &ast.Call{Token: start, Callee: &ast.Name{Token: start, Value: "puts"}, Args: args}}, nil
 	}
 
-	if start.Kind == "IDENT" && !reserved[start.Text] && p.peek(1).Text == ":" {
+	if start.Kind == "IDENT" && !reserved[start.Text] && parser.peek(1).Text == ":" {
 		// Optional type annotations are accepted but not enforced in this
 		// dynamic-runtime milestone. Parsing them now keeps the syntax stable.
-		p.cur += 2
-		for !p.check("=") && !p.check(";") && !p.check("}") && !p.checkKind("NEWLINE") && !p.checkKind("EOF") {
-			p.cur++
+		parser.cur += 2
+		for !parser.check("=") && !parser.check(";") && !parser.check("}") && !parser.checkKind("NEWLINE") && !parser.checkKind("EOF") {
+			parser.cur++
 		}
-		if p.match("=") {
-			value, err := p.expression(0)
+		if parser.match("=") {
+			value, err := parser.expression(0)
 			return &ast.VarDecl{Token: start, Name: start.Text, Value: value}, err
 		}
 		return &ast.VarDecl{Token: start, Name: start.Text}, nil
 	}
 
-	left, err := p.expression(0)
+	left, err := parser.expression(0)
 	if err != nil {
 		return nil, err
 	}
-	if isAssignment(p.current().Text) {
-		op := p.current()
-		p.cur++
-		value, parseErr := p.expression(0)
+	if isAssignment(parser.current().Text) {
+		op := parser.current()
+		parser.cur++
+		value, parseErr := parser.expression(0)
 		return &ast.Assign{Token: op, Target: left, Op: op.Text, Value: value}, parseErr
 	}
 	return &ast.ExprStmt{Token: start, Expression: left}, nil
 }
 
-func (p *Parser) atStatementEnd() bool {
-	return p.checkKind("NEWLINE") || p.checkKind("EOF") || p.check("}") || p.check(";")
+func (parser *Parser) atStatementEnd() bool {
+	return parser.checkKind("NEWLINE") || parser.checkKind("EOF") || parser.check("}") || parser.check(";")
 }
 
-func isAssignment(s string) bool {
-	switch s {
+func isAssignment(operator string) bool {
+	switch operator {
 	case "=", "+=", "-=", "*=", "/=":
 		return true
 	}
 	return false
 }
 
-func (p *Parser) functionDeclaration(async bool) (ast.Stmt, error) {
-	start := p.current()
-	p.cur++ // fn
-	name, err := p.expectIdent("expected a function name")
+func (parser *Parser) functionDeclaration(async bool) (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++ // fn
+	name, err := parser.expectIdent("expected a function name")
 	if err != nil {
 		return nil, err
 	}
-	fn, err := p.functionTail(start, name.Text, async)
+	fn, err := parser.functionTail(start, name.Text, async)
 	if err != nil {
 		return nil, err
 	}
 	return &ast.FnDecl{Token: start, Function: fn}, nil
 }
 
-func (p *Parser) functionTail(start token.Token, name string, async bool) (*ast.FunctionExpr, error) {
-	params, err := p.parameters()
+func (parser *Parser) functionTail(start token.Token, name string, async bool) (*ast.FunctionExpr, error) {
+	params, err := parser.parameters()
 	if err != nil {
 		return nil, err
 	}
-	if p.match("->") {
-		p.skipTypeUntil("{", "=")
+	if parser.match("->") {
+		parser.skipTypeUntil("{", "=")
 	}
 	fn := &ast.FunctionExpr{Token: start, Name: name, Params: params, Async: async}
-	if p.match("=") {
-		fn.Expression, err = p.expression(0)
+	if parser.match("=") {
+		fn.Expression, err = parser.expression(0)
 		return fn, err
 	}
-	fn.Body, err = p.block()
+	fn.Body, err = parser.block()
 	return fn, err
 }
 
-func (p *Parser) parameters() ([]ast.Parameter, error) {
-	if _, err := p.expect("(", "expected ( before parameters"); err != nil {
+func (parser *Parser) parameters() ([]ast.Parameter, error) {
+	if _, err := parser.expect("(", "expected ( before parameters"); err != nil {
 		return nil, err
 	}
 	params := []ast.Parameter{}
-	p.skipSeparators()
-	for !p.check(")") && !p.checkKind("EOF") {
-		name, err := p.expectIdent("expected a parameter name")
+	parser.skipSeparators()
+	for !parser.check(")") && !parser.checkKind("EOF") {
+		name, err := parser.expectIdent("expected a parameter name")
 		if err != nil {
 			return nil, err
 		}
 		param := ast.Parameter{Name: name.Text}
-		if p.match(":") {
-			p.skipTypeUntil(",", ")", "=")
+		if parser.match(":") {
+			parser.skipTypeUntil(",", ")", "=")
 		}
-		if p.match("=") {
-			param.Default, err = p.expression(0)
+		if parser.match("=") {
+			param.Default, err = parser.expression(0)
 			if err != nil {
 				return nil, err
 			}
 		}
 		params = append(params, param)
-		if !p.match(",") {
+		if !parser.match(",") {
 			break
 		}
-		p.skipSeparators()
+		parser.skipSeparators()
 	}
-	if _, err := p.expect(")", "expected ) after parameters"); err != nil {
+	if _, err := parser.expect(")", "expected ) after parameters"); err != nil {
 		return nil, err
 	}
 	return params, nil
 }
 
-func (p *Parser) skipTypeUntil(stops ...string) {
+func (parser *Parser) skipTypeUntil(stops ...string) {
 	depth := 0
-	for !p.checkKind("EOF") {
+	for !parser.checkKind("EOF") {
 		if depth == 0 {
 			for _, stop := range stops {
-				if p.check(stop) {
+				if parser.check(stop) {
 					return
 				}
 			}
-			if p.checkKind("NEWLINE") {
+			if parser.checkKind("NEWLINE") {
 				return
 			}
 		}
-		if p.check("[") || p.check("(") {
+		if parser.check("[") || parser.check("(") {
 			depth++
 		}
-		if p.check("]") || p.check(")") {
+		if parser.check("]") || parser.check(")") {
 			if depth > 0 {
 				depth--
 			}
 		}
-		p.cur++
+		parser.cur++
 	}
 }
 
-func (p *Parser) typeDeclaration() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	name, err := p.expectIdent("expected a type name")
+func (parser *Parser) typeDeclaration() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	name, err := parser.expectIdent("expected a type name")
 	if err != nil {
 		return nil, err
 	}
 	parent := ""
-	if p.match("<") {
-		parentTok, e := p.expectIdent("expected a parent type after <")
-		if e != nil {
-			return nil, e
+	if parser.match("<") {
+		parentTok, err := parser.expectIdent("expected a parent type after <")
+		if err != nil {
+			return nil, err
 		}
 		parent = parentTok.Text
 	}
-	body, err := p.block()
+	body, err := parser.block()
 	return &ast.TypeDecl{Token: start, Name: name.Text, Parent: parent, Body: body}, err
 }
 
-func (p *Parser) block() ([]ast.Stmt, error) {
-	if _, err := p.expect("{", "expected { to begin block"); err != nil {
+func (parser *Parser) block() ([]ast.Stmt, error) {
+	if _, err := parser.expect("{", "expected { to begin block"); err != nil {
 		return nil, err
 	}
 	body := []ast.Stmt{}
-	p.skipSeparators()
-	for !p.check("}") && !p.checkKind("EOF") {
-		stmt, err := p.statement()
+	parser.skipSeparators()
+	for !parser.check("}") && !parser.checkKind("EOF") {
+		stmt, err := parser.statement()
 		if err != nil {
 			return nil, err
 		}
 		body = append(body, stmt)
-		p.endStatement()
+		parser.endStatement()
 	}
-	if _, err := p.expect("}", "expected } to close block"); err != nil {
+	if _, err := parser.expect("}", "expected } to close block"); err != nil {
 		return nil, err
 	}
 	return body, nil
 }
 
-func (p *Parser) ifStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	condition, err := p.expression(0)
+func (parser *Parser) ifStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	condition, err := parser.expression(0)
 	if err != nil {
 		return nil, err
 	}
-	body, err := p.block()
+	body, err := parser.block()
 	if err != nil {
 		return nil, err
 	}
 	node := &ast.IfStmt{Token: start, Branches: []ast.IfBranch{{Condition: condition, Body: body}}}
-	p.skipSeparators()
-	for p.match("eif") {
-		cond, e := p.expression(0)
-		if e != nil {
-			return nil, e
+	parser.skipSeparators()
+	for parser.match("eif") {
+		cond, err := parser.expression(0)
+		if err != nil {
+			return nil, err
 		}
-		branch, e := p.block()
-		if e != nil {
-			return nil, e
+		branch, err := parser.block()
+		if err != nil {
+			return nil, err
 		}
 		node.Branches = append(node.Branches, ast.IfBranch{Condition: cond, Body: branch})
-		p.skipSeparators()
+		parser.skipSeparators()
 	}
-	if p.match("else") {
-		node.Else, err = p.block()
+	if parser.match("else") {
+		node.Else, err = parser.block()
 	}
 	return node, err
 }
 
-func (p *Parser) forStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	name, err := p.expectIdent("expected loop variable after for")
+func (parser *Parser) forStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	name, err := parser.expectIdent("expected loop variable after for")
 	if err != nil {
 		return nil, err
 	}
-	if _, err = p.expect("in", "expected in after loop variable"); err != nil {
+	if _, err = parser.expect("in", "expected in after loop variable"); err != nil {
 		return nil, err
 	}
-	iterable, err := p.expression(0)
+	iterable, err := parser.expression(0)
 	if err != nil {
 		return nil, err
 	}
-	body, err := p.block()
+	body, err := parser.block()
 	return &ast.ForStmt{Token: start, Name: name.Text, Iterable: iterable, Body: body}, err
 }
 
-func (p *Parser) whileStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	condition, err := p.expression(0)
+func (parser *Parser) whileStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	condition, err := parser.expression(0)
 	if err != nil {
 		return nil, err
 	}
-	body, err := p.block()
+	body, err := parser.block()
 	return &ast.WhileStmt{Token: start, Condition: condition, Body: body}, err
 }
 
-func (p *Parser) importPath() (string, error) {
-	first, err := p.expectIdent("expected a module name")
+func (parser *Parser) importPath() (string, error) {
+	first, err := parser.expectIdent("expected a module name")
 	if err != nil {
 		return "", err
 	}
 	parts := []string{first.Text}
-	for p.match(".") {
-		part, e := p.expectIdent("expected module name after .")
-		if e != nil {
-			return "", e
+	for parser.match(".") {
+		part, err := parser.expectIdent("expected module name after .")
+		if err != nil {
+			return "", err
 		}
 		parts = append(parts, part.Text)
 	}
 	return strings.Join(parts, "."), nil
 }
 
-func (p *Parser) importStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	module, err := p.importPath()
+func (parser *Parser) importStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	module, err := parser.importPath()
 	if err != nil {
 		return nil, err
 	}
 	alias := module[strings.LastIndex(module, ".")+1:]
-	if p.match("as") {
-		t, e := p.expectIdent("expected import alias after as")
-		if e != nil {
-			return nil, e
+	if parser.match("as") {
+		currentToken, err := parser.expectIdent("expected import alias after as")
+		if err != nil {
+			return nil, err
 		}
-		alias = t.Text
+		alias = currentToken.Text
 	}
 	return &ast.ImportStmt{Token: start, Module: module, Alias: alias}, nil
 }
 
-func (p *Parser) fromImportStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	module, err := p.importPath()
+func (parser *Parser) fromImportStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	module, err := parser.importPath()
 	if err != nil {
 		return nil, err
 	}
-	if _, err = p.expect("get", "expected get in selective import"); err != nil {
+	if _, err = parser.expect("get", "expected get in selective import"); err != nil {
 		return nil, err
 	}
 	names := []ast.ImportName{}
 	for {
-		name, e := p.expectIdent("expected imported name")
-		if e != nil {
-			return nil, e
+		name, err := parser.expectIdent("expected imported name")
+		if err != nil {
+			return nil, err
 		}
 		alias := name.Text
-		if p.match("as") {
-			t, er := p.expectIdent("expected imported alias")
+		if parser.match("as") {
+			currentToken, er := parser.expectIdent("expected imported alias")
 			if er != nil {
 				return nil, er
 			}
-			alias = t.Text
+			alias = currentToken.Text
 		}
 		names = append(names, ast.ImportName{Name: name.Text, Alias: alias})
-		if !p.match(",") {
+		if !parser.match(",") {
 			break
 		}
 	}
 	return &ast.ImportStmt{Token: start, Module: module, Names: names}, nil
 }
 
-func (p *Parser) tryStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	body, err := p.block()
+func (parser *Parser) tryStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	body, err := parser.block()
 	if err != nil {
 		return nil, err
 	}
 	node := &ast.TryStmt{Token: start, Body: body}
-	p.skipSeparators()
-	if p.match("catch") {
-		if !p.check("{") {
-			t, e := p.expectIdent("expected catch variable or { after catch")
-			if e != nil {
-				return nil, e
+	parser.skipSeparators()
+	if parser.match("catch") {
+		if !parser.check("{") {
+			currentToken, err := parser.expectIdent("expected catch variable or { after catch")
+			if err != nil {
+				return nil, err
 			}
-			node.CatchName = t.Text
+			node.CatchName = currentToken.Text
 		}
-		node.Catch, err = p.block()
+		node.Catch, err = parser.block()
 		if err != nil {
 			return nil, err
 		}
-		p.skipSeparators()
+		parser.skipSeparators()
 	}
-	if p.match("final") {
-		node.Finally, err = p.block()
+	if parser.match("final") {
+		node.Finally, err = parser.block()
 	}
 	return node, err
 }
 
-func (p *Parser) matchStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	value, err := p.expression(0)
+func (parser *Parser) matchStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	value, err := parser.expression(0)
 	if err != nil {
 		return nil, err
 	}
-	if _, err = p.expect("{", "expected { after match value"); err != nil {
+	if _, err = parser.expect("{", "expected { after match value"); err != nil {
 		return nil, err
 	}
 	cases := []ast.MatchCase{}
-	p.skipSeparators()
-	for p.match("case") {
+	parser.skipSeparators()
+	for parser.match("case") {
 		var pattern ast.Expr
-		if p.check("_") {
-			tok := p.current()
-			p.cur++
+		if parser.check("_") {
+			tok := parser.current()
+			parser.cur++
 			pattern = &ast.Name{Token: tok, Value: "_"}
 		} else {
-			pattern, err = p.expression(0)
+			pattern, err = parser.expression(0)
 			if err != nil {
 				return nil, err
 			}
 		}
-		body, e := p.block()
-		if e != nil {
-			return nil, e
+		body, err := parser.block()
+		if err != nil {
+			return nil, err
 		}
 		cases = append(cases, ast.MatchCase{Pattern: pattern, Body: body})
-		p.skipSeparators()
+		parser.skipSeparators()
 	}
-	if _, err = p.expect("}", "expected } after match cases"); err != nil {
+	if _, err = parser.expect("}", "expected } after match cases"); err != nil {
 		return nil, err
 	}
 	return &ast.MatchStmt{Token: start, Value: value, Cases: cases}, nil
 }
 
-func (p *Parser) withStatement() (ast.Stmt, error) {
-	start := p.current()
-	p.cur++
-	resource, err := p.expression(0)
+func (parser *Parser) withStatement() (ast.Stmt, error) {
+	start := parser.current()
+	parser.cur++
+	resource, err := parser.expression(0)
 	if err != nil {
 		return nil, err
 	}
 	name := ""
-	if p.match("as") {
-		nameToken, e := p.expectIdent("expected a name after as in with statement")
-		if e != nil {
-			return nil, e
+	if parser.match("as") {
+		nameToken, err := parser.expectIdent("expected a name after as in with statement")
+		if err != nil {
+			return nil, err
 		}
 		name = nameToken.Text
 	}
-	body, err := p.block()
+	body, err := parser.block()
 	return &ast.WithStmt{Token: start, Resource: resource, Name: name, Body: body}, err
 }
 
@@ -605,213 +605,213 @@ func precedence(op string) int {
 
 // expression parses operators by binding power. Postfix calls and member/index
 // access bind first; the table above is the one place to change infix order.
-func (p *Parser) expression(min int) (ast.Expr, error) {
-	left, err := p.prefix()
+func (parser *Parser) expression(min int) (ast.Expr, error) {
+	left, err := parser.prefix()
 	if err != nil {
 		return nil, err
 	}
 	for {
-		if p.check("(") {
-			left, err = p.call(left)
+		if parser.check("(") {
+			left, err = parser.call(left)
 			if err != nil {
 				return nil, err
 			}
 			continue
 		}
-		if p.match(".") {
-			name, e := p.expectIdent("expected property name after .")
-			if e != nil {
-				return nil, e
+		if parser.match(".") {
+			name, err := parser.expectIdent("expected property name after .")
+			if err != nil {
+				return nil, err
 			}
 			left = &ast.Property{Token: name, Object: left, Name: name.Text}
 			continue
 		}
-		if p.match("[") {
-			key, e := p.expression(0)
-			if e != nil {
-				return nil, e
+		if parser.match("[") {
+			key, err := parser.expression(0)
+			if err != nil {
+				return nil, err
 			}
-			if _, e = p.expect("]", "expected ] after index"); e != nil {
-				return nil, e
+			if _, err = parser.expect("]", "expected ] after index"); err != nil {
+				return nil, err
 			}
-			left = &ast.Index{Token: p.previous(), Object: left, Key: key}
+			left = &ast.Index{Token: parser.previous(), Object: left, Key: key}
 			continue
 		}
-		if p.checkKind("NEWLINE") || p.checkKind("EOF") || p.check("}") || p.check(")") || p.check("]") || p.check(",") || p.check(";") {
+		if parser.checkKind("NEWLINE") || parser.checkKind("EOF") || parser.check("}") || parser.check(")") || parser.check("]") || parser.check(",") || parser.check(";") {
 			break
 		}
-		op := p.current().Text
+		op := parser.current().Text
 		prec := precedence(op)
 		if prec == 0 || prec < min {
 			break
 		}
-		tok := p.current()
-		p.cur++
+		tok := parser.current()
+		parser.cur++
 		nextMin := prec + 1
 		if op == "**" {
 			nextMin = prec
 		}
-		right, e := p.expression(nextMin)
-		if e != nil {
-			return nil, e
+		right, err := parser.expression(nextMin)
+		if err != nil {
+			return nil, err
 		}
 		left = &ast.Binary{Token: tok, Left: left, Op: op, Right: right}
 	}
 	return left, nil
 }
 
-func (p *Parser) prefix() (ast.Expr, error) {
-	t := p.current()
-	p.cur++
-	switch t.Kind {
+func (parser *Parser) prefix() (ast.Expr, error) {
+	currentToken := parser.current()
+	parser.cur++
+	switch currentToken.Kind {
 	case "INT", "FLOAT", "STRING":
-		return &ast.Literal{Token: t, Value: t.Value}, nil
+		return &ast.Literal{Token: currentToken, Value: currentToken.Value}, nil
 	case "IDENT":
-		switch t.Text {
+		switch currentToken.Text {
 		case "true":
-			return &ast.Literal{Token: t, Value: true}, nil
+			return &ast.Literal{Token: currentToken, Value: true}, nil
 		case "false":
-			return &ast.Literal{Token: t, Value: false}, nil
+			return &ast.Literal{Token: currentToken, Value: false}, nil
 		case "nil":
-			return &ast.Literal{Token: t, Value: nil}, nil
+			return &ast.Literal{Token: currentToken, Value: nil}, nil
 		case "not":
-			right, err := p.expression(13)
-			return &ast.Unary{Token: t, Op: t.Text, Right: right}, err
+			right, err := parser.expression(13)
+			return &ast.Unary{Token: currentToken, Op: currentToken.Text, Right: right}, err
 		case "await":
-			right, err := p.expression(13)
-			return &ast.Unary{Token: t, Op: t.Text, Right: right}, err
+			right, err := parser.expression(13)
+			return &ast.Unary{Token: currentToken, Op: currentToken.Text, Right: right}, err
 		case "fn":
-			params, err := p.parameters()
+			params, err := parser.parameters()
 			if err != nil {
 				return nil, err
 			}
-			fn := &ast.FunctionExpr{Token: t, Params: params}
-			if p.match("=") {
-				fn.Expression, err = p.expression(0)
+			fn := &ast.FunctionExpr{Token: currentToken, Params: params}
+			if parser.match("=") {
+				fn.Expression, err = parser.expression(0)
 			} else {
-				fn.Body, err = p.block()
+				fn.Body, err = parser.block()
 			}
 			return fn, err
 		case "me":
-			return &ast.Name{Token: t, Value: t.Text}, nil
+			return &ast.Name{Token: currentToken, Value: currentToken.Text}, nil
 		case "super":
-			return &ast.Name{Token: t, Value: t.Text}, nil
+			return &ast.Name{Token: currentToken, Value: currentToken.Text}, nil
 		default:
-			if reserved[t.Text] {
-				return nil, p.errorAt(t, "keyword "+t.Text+" cannot be used as a value")
+			if reserved[currentToken.Text] {
+				return nil, parser.errorAt(currentToken, "keyword "+currentToken.Text+" cannot be used as a value")
 			}
-			return &ast.Name{Token: t, Value: t.Text}, nil
+			return &ast.Name{Token: currentToken, Value: currentToken.Text}, nil
 		}
 	case "!", "-", "+":
-		right, err := p.expression(13)
-		return &ast.Unary{Token: t, Op: t.Text, Right: right}, err
+		right, err := parser.expression(13)
+		return &ast.Unary{Token: currentToken, Op: currentToken.Text, Right: right}, err
 	case "(":
-		p.skipSeparators()
-		first, err := p.expression(0)
+		parser.skipSeparators()
+		first, err := parser.expression(0)
 		if err != nil {
 			return nil, err
 		}
-		if p.match(",") {
+		if parser.match(",") {
 			items := []ast.Expr{first}
-			for !p.check(")") {
-				item, e := p.expression(0)
-				if e != nil {
-					return nil, e
+			for !parser.check(")") {
+				item, err := parser.expression(0)
+				if err != nil {
+					return nil, err
 				}
 				items = append(items, item)
-				if !p.match(",") {
+				if !parser.match(",") {
 					break
 				}
 			}
-			if _, err = p.expect(")", "expected ) after tuple"); err != nil {
+			if _, err = parser.expect(")", "expected ) after tuple"); err != nil {
 				return nil, err
 			}
-			return &ast.List{Token: t, Items: items}, nil
+			return &ast.List{Token: currentToken, Items: items}, nil
 		}
-		if _, err = p.expect(")", "expected ) after expression"); err != nil {
+		if _, err = parser.expect(")", "expected ) after expression"); err != nil {
 			return nil, err
 		}
 		return first, nil
 	case "[":
 		items := []ast.Expr{}
-		p.skipSeparators()
-		for !p.check("]") && !p.checkKind("EOF") {
-			item, err := p.expression(0)
+		parser.skipSeparators()
+		for !parser.check("]") && !parser.checkKind("EOF") {
+			item, err := parser.expression(0)
 			if err != nil {
 				return nil, err
 			}
 			items = append(items, item)
-			if !p.match(",") {
+			if !parser.match(",") {
 				break
 			}
-			p.skipSeparators()
+			parser.skipSeparators()
 		}
-		if _, err := p.expect("]", "expected ] after array"); err != nil {
+		if _, err := parser.expect("]", "expected ] after array"); err != nil {
 			return nil, err
 		}
-		return &ast.List{Token: t, Items: items}, nil
+		return &ast.List{Token: currentToken, Items: items}, nil
 	case "{":
 		items := []ast.MapItem{}
-		p.skipSeparators()
-		for !p.check("}") && !p.checkKind("EOF") {
+		parser.skipSeparators()
+		for !parser.check("}") && !parser.checkKind("EOF") {
 			var key ast.Expr
-			if p.current().Kind == "IDENT" && p.peek(1).Text == ":" {
-				name := p.current()
-				p.cur++
+			if parser.current().Kind == "IDENT" && parser.peek(1).Text == ":" {
+				name := parser.current()
+				parser.cur++
 				key = &ast.Literal{Token: name, Value: name.Text}
 			} else {
 				var err error
-				key, err = p.expression(0)
+				key, err = parser.expression(0)
 				if err != nil {
 					return nil, err
 				}
 			}
-			if _, err := p.expect(":", "expected : between map key and value"); err != nil {
+			if _, err := parser.expect(":", "expected : between map key and value"); err != nil {
 				return nil, err
 			}
-			value, err := p.expression(0)
+			value, err := parser.expression(0)
 			if err != nil {
 				return nil, err
 			}
 			items = append(items, ast.MapItem{Key: key, Value: value})
-			if !p.match(",") {
+			if !parser.match(",") {
 				break
 			}
-			p.skipSeparators()
+			parser.skipSeparators()
 		}
-		if _, err := p.expect("}", "expected } after map"); err != nil {
+		if _, err := parser.expect("}", "expected } after map"); err != nil {
 			return nil, err
 		}
-		return &ast.Map{Token: t, Items: items}, nil
+		return &ast.Map{Token: currentToken, Items: items}, nil
 	default:
-		return nil, p.errorAt(t, "expected an expression")
+		return nil, parser.errorAt(currentToken, "expected an expression")
 	}
 }
 
-func (p *Parser) call(callee ast.Expr) (ast.Expr, error) {
-	t := p.current()
-	p.cur++
+func (parser *Parser) call(callee ast.Expr) (ast.Expr, error) {
+	currentToken := parser.current()
+	parser.cur++
 	args := []ast.Argument{}
-	p.skipSeparators()
-	for !p.check(")") && !p.checkKind("EOF") {
+	parser.skipSeparators()
+	for !parser.check(")") && !parser.checkKind("EOF") {
 		arg := ast.Argument{}
-		if p.current().Kind == "IDENT" && !reserved[p.current().Text] && p.peek(1).Text == ":" {
-			arg.Name = p.current().Text
-			p.cur += 2
+		if parser.current().Kind == "IDENT" && !reserved[parser.current().Text] && parser.peek(1).Text == ":" {
+			arg.Name = parser.current().Text
+			parser.cur += 2
 		}
-		value, err := p.expression(0)
+		value, err := parser.expression(0)
 		if err != nil {
 			return nil, err
 		}
 		arg.Value = value
 		args = append(args, arg)
-		if !p.match(",") {
+		if !parser.match(",") {
 			break
 		}
-		p.skipSeparators()
+		parser.skipSeparators()
 	}
-	if _, err := p.expect(")", "expected ) after arguments"); err != nil {
+	if _, err := parser.expect(")", "expected ) after arguments"); err != nil {
 		return nil, err
 	}
-	return &ast.Call{Token: t, Callee: callee, Args: args}, nil
+	return &ast.Call{Token: currentToken, Callee: callee, Args: args}, nil
 }

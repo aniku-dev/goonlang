@@ -21,16 +21,16 @@ type Literal struct {
 	Value any
 }
 
-func (n *Literal) At() token.Token { return n.Token }
-func (*Literal) exprNode()         {}
+func (node *Literal) At() token.Token { return node.Token }
+func (*Literal) exprNode()            {}
 
 type Name struct {
 	Token token.Token
 	Value string
 }
 
-func (n *Name) At() token.Token { return n.Token }
-func (*Name) exprNode()         {}
+func (node *Name) At() token.Token { return node.Token }
+func (*Name) exprNode()            {}
 
 type Unary struct {
 	Token token.Token
@@ -38,8 +38,8 @@ type Unary struct {
 	Right Expr
 }
 
-func (n *Unary) At() token.Token { return n.Token }
-func (*Unary) exprNode()         {}
+func (node *Unary) At() token.Token { return node.Token }
+func (*Unary) exprNode()            {}
 
 type Binary struct {
 	Token token.Token
@@ -48,16 +48,16 @@ type Binary struct {
 	Right Expr
 }
 
-func (n *Binary) At() token.Token { return n.Token }
-func (*Binary) exprNode()         {}
+func (node *Binary) At() token.Token { return node.Token }
+func (*Binary) exprNode()            {}
 
 type List struct {
 	Token token.Token
 	Items []Expr
 }
 
-func (n *List) At() token.Token { return n.Token }
-func (*List) exprNode()         {}
+func (node *List) At() token.Token { return node.Token }
+func (*List) exprNode()            {}
 
 type MapItem struct {
 	Key   Expr
@@ -68,8 +68,8 @@ type Map struct {
 	Items []MapItem
 }
 
-func (n *Map) At() token.Token { return n.Token }
-func (*Map) exprNode()         {}
+func (node *Map) At() token.Token { return node.Token }
+func (*Map) exprNode()            {}
 
 type Property struct {
 	Token  token.Token
@@ -77,8 +77,8 @@ type Property struct {
 	Name   string
 }
 
-func (n *Property) At() token.Token { return n.Token }
-func (*Property) exprNode()         {}
+func (node *Property) At() token.Token { return node.Token }
+func (*Property) exprNode()            {}
 
 type Index struct {
 	Token  token.Token
@@ -86,8 +86,8 @@ type Index struct {
 	Key    Expr
 }
 
-func (n *Index) At() token.Token { return n.Token }
-func (*Index) exprNode()         {}
+func (node *Index) At() token.Token { return node.Token }
+func (*Index) exprNode()            {}
 
 type Argument struct {
 	Name  string
@@ -99,8 +99,8 @@ type Call struct {
 	Args   []Argument
 }
 
-func (n *Call) At() token.Token { return n.Token }
-func (*Call) exprNode()         {}
+func (node *Call) At() token.Token { return node.Token }
+func (*Call) exprNode()            {}
 
 type FunctionExpr struct {
 	Token      token.Token
@@ -111,8 +111,8 @@ type FunctionExpr struct {
 	Async      bool
 }
 
-func (n *FunctionExpr) At() token.Token { return n.Token }
-func (*FunctionExpr) exprNode()         {}
+func (node *FunctionExpr) At() token.Token { return node.Token }
+func (*FunctionExpr) exprNode()            {}
 
 type Parameter struct {
 	Name    string
@@ -124,8 +124,8 @@ type ExprStmt struct {
 	Expression Expr
 }
 
-func (n *ExprStmt) At() token.Token { return n.Token }
-func (*ExprStmt) stmtNode()         {}
+func (node *ExprStmt) At() token.Token { return node.Token }
+func (*ExprStmt) stmtNode()            {}
 
 type VarDecl struct {
 	Token    token.Token
@@ -134,8 +134,8 @@ type VarDecl struct {
 	Constant bool
 }
 
-func (n *VarDecl) At() token.Token { return n.Token }
-func (*VarDecl) stmtNode()         {}
+func (node *VarDecl) At() token.Token { return node.Token }
+func (*VarDecl) stmtNode()            {}
 
 type Assign struct {
 	Token  token.Token
@@ -144,16 +144,16 @@ type Assign struct {
 	Value  Expr
 }
 
-func (n *Assign) At() token.Token { return n.Token }
-func (*Assign) stmtNode()         {}
+func (node *Assign) At() token.Token { return node.Token }
+func (*Assign) stmtNode()            {}
 
 type FnDecl struct {
 	Token    token.Token
 	Function *FunctionExpr
 }
 
-func (n *FnDecl) At() token.Token { return n.Token }
-func (*FnDecl) stmtNode()         {}
+func (node *FnDecl) At() token.Token { return node.Token }
+func (*FnDecl) stmtNode()            {}
 
 type TypeDecl struct {
 	Token  token.Token
@@ -162,8 +162,8 @@ type TypeDecl struct {
 	Body   []Stmt
 }
 
-func (n *TypeDecl) At() token.Token { return n.Token }
-func (*TypeDecl) stmtNode()         {}
+func (node *TypeDecl) At() token.Token { return node.Token }
+func (*TypeDecl) stmtNode()            {}
 
 type IfBranch struct {
 	Condition Expr
@@ -175,8 +175,8 @@ type IfStmt struct {
 	Else     []Stmt
 }
 
-func (n *IfStmt) At() token.Token { return n.Token }
-func (*IfStmt) stmtNode()         {}
+func (node *IfStmt) At() token.Token { return node.Token }
+func (*IfStmt) stmtNode()            {}
 
 type ForStmt struct {
 	Token    token.Token
@@ -185,8 +185,8 @@ type ForStmt struct {
 	Body     []Stmt
 }
 
-func (n *ForStmt) At() token.Token { return n.Token }
-func (*ForStmt) stmtNode()         {}
+func (node *ForStmt) At() token.Token { return node.Token }
+func (*ForStmt) stmtNode()            {}
 
 type WhileStmt struct {
 	Token     token.Token
@@ -194,26 +194,26 @@ type WhileStmt struct {
 	Body      []Stmt
 }
 
-func (n *WhileStmt) At() token.Token { return n.Token }
-func (*WhileStmt) stmtNode()         {}
+func (node *WhileStmt) At() token.Token { return node.Token }
+func (*WhileStmt) stmtNode()            {}
 
 type ReturnStmt struct {
 	Token token.Token
 	Value Expr
 }
 
-func (n *ReturnStmt) At() token.Token { return n.Token }
-func (*ReturnStmt) stmtNode()         {}
+func (node *ReturnStmt) At() token.Token { return node.Token }
+func (*ReturnStmt) stmtNode()            {}
 
 type BreakStmt struct{ Token token.Token }
 
-func (n *BreakStmt) At() token.Token { return n.Token }
-func (*BreakStmt) stmtNode()         {}
+func (node *BreakStmt) At() token.Token { return node.Token }
+func (*BreakStmt) stmtNode()            {}
 
 type ContinueStmt struct{ Token token.Token }
 
-func (n *ContinueStmt) At() token.Token { return n.Token }
-func (*ContinueStmt) stmtNode()         {}
+func (node *ContinueStmt) At() token.Token { return node.Token }
+func (*ContinueStmt) stmtNode()            {}
 
 type ImportStmt struct {
 	Token  token.Token
@@ -222,8 +222,8 @@ type ImportStmt struct {
 	Names  []ImportName
 }
 
-func (n *ImportStmt) At() token.Token { return n.Token }
-func (*ImportStmt) stmtNode()         {}
+func (node *ImportStmt) At() token.Token { return node.Token }
+func (*ImportStmt) stmtNode()            {}
 
 type ImportName struct {
 	Name  string
@@ -235,8 +235,8 @@ type RaiseStmt struct {
 	Value Expr
 }
 
-func (n *RaiseStmt) At() token.Token { return n.Token }
-func (*RaiseStmt) stmtNode()         {}
+func (node *RaiseStmt) At() token.Token { return node.Token }
+func (*RaiseStmt) stmtNode()            {}
 
 type TryStmt struct {
 	Token     token.Token
@@ -246,8 +246,8 @@ type TryStmt struct {
 	Finally   []Stmt
 }
 
-func (n *TryStmt) At() token.Token { return n.Token }
-func (*TryStmt) stmtNode()         {}
+func (node *TryStmt) At() token.Token { return node.Token }
+func (*TryStmt) stmtNode()            {}
 
 type MatchCase struct {
 	Pattern Expr
@@ -259,16 +259,16 @@ type MatchStmt struct {
 	Cases []MatchCase
 }
 
-func (n *MatchStmt) At() token.Token { return n.Token }
-func (*MatchStmt) stmtNode()         {}
+func (node *MatchStmt) At() token.Token { return node.Token }
+func (*MatchStmt) stmtNode()            {}
 
 type YieldStmt struct {
 	Token token.Token
 	Value Expr
 }
 
-func (n *YieldStmt) At() token.Token { return n.Token }
-func (*YieldStmt) stmtNode()         {}
+func (node *YieldStmt) At() token.Token { return node.Token }
+func (*YieldStmt) stmtNode()            {}
 
 type WithStmt struct {
 	Token    token.Token
@@ -277,5 +277,5 @@ type WithStmt struct {
 	Body     []Stmt
 }
 
-func (n *WithStmt) At() token.Token { return n.Token }
-func (*WithStmt) stmtNode()         {}
+func (node *WithStmt) At() token.Token { return node.Token }
+func (*WithStmt) stmtNode()            {}

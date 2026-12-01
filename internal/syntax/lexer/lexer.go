@@ -25,226 +25,226 @@ type Lexer struct {
 }
 
 func Lex(name, source string) ([]token.Token, error) {
-	l := &Lexer{name: name, source: []rune(source), line: 1, col: 1}
-	for !l.done() {
-		l.start, l.startL, l.startC = l.cur, l.line, l.col
-		if err := l.scan(); err != nil {
+	lexer := &Lexer{name: name, source: []rune(source), line: 1, col: 1}
+	for !lexer.done() {
+		lexer.start, lexer.startL, lexer.startC = lexer.cur, lexer.line, lexer.col
+		if err := lexer.scan(); err != nil {
 			return nil, err
 		}
 	}
-	l.out = append(l.out, token.Token{Kind: "EOF", Line: l.line, Column: l.col})
-	return l.out, nil
+	lexer.out = append(lexer.out, token.Token{Kind: "EOF", Line: lexer.line, Column: lexer.col})
+	return lexer.out, nil
 }
 
-func (l *Lexer) done() bool { return l.cur >= len(l.source) }
+func (lexer *Lexer) done() bool { return lexer.cur >= len(lexer.source) }
 
-func (l *Lexer) peek() rune {
-	if l.done() {
+func (lexer *Lexer) peek() rune {
+	if lexer.done() {
 		return 0
 	}
-	return l.source[l.cur]
+	return lexer.source[lexer.cur]
 }
 
-func (l *Lexer) peekNext() rune {
-	if l.cur+1 >= len(l.source) {
+func (lexer *Lexer) peekNext() rune {
+	if lexer.cur+1 >= len(lexer.source) {
 		return 0
 	}
-	return l.source[l.cur+1]
+	return lexer.source[lexer.cur+1]
 }
 
-func (l *Lexer) advance() rune {
-	r := l.source[l.cur]
-	l.cur++
-	if r == '\n' {
-		l.line++
-		l.col = 1
+func (lexer *Lexer) advance() rune {
+	runeValue := lexer.source[lexer.cur]
+	lexer.cur++
+	if runeValue == '\n' {
+		lexer.line++
+		lexer.col = 1
 	} else {
-		l.col++
+		lexer.col++
 	}
-	return r
+	return runeValue
 }
 
-func (l *Lexer) add(kind string, value any) {
-	text := string(l.source[l.start:l.cur])
-	l.out = append(l.out, token.Token{Kind: kind, Text: text, Value: value, Line: l.startL, Column: l.startC})
+func (lexer *Lexer) add(kind string, value any) {
+	text := string(lexer.source[lexer.start:lexer.cur])
+	lexer.out = append(lexer.out, token.Token{Kind: kind, Text: text, Value: value, Line: lexer.startL, Column: lexer.startC})
 }
 
-func (l *Lexer) err(message string) error {
-	return fmt.Errorf("%s:%d:%d: %s", l.name, l.startL, l.startC, message)
+func (lexer *Lexer) err(message string) error {
+	return fmt.Errorf("%s:%d:%d: %s", lexer.name, lexer.startL, lexer.startC, message)
 }
 
-func (l *Lexer) scan() error {
-	r := l.advance()
+func (lexer *Lexer) scan() error {
+	runeValue := lexer.advance()
 	switch {
-	case r == ' ' || r == '\t' || r == '\r':
+	case runeValue == ' ' || runeValue == '\t' || runeValue == '\r':
 		return nil
-	case r == '\n':
-		l.add("NEWLINE", nil)
-	case r == '#':
-		if l.peek() == '#' {
-			l.advance()
+	case runeValue == '\n':
+		lexer.add("NEWLINE", nil)
+	case runeValue == '#':
+		if lexer.peek() == '#' {
+			lexer.advance()
 			sawNewline := false
-			for !l.done() && !(l.peek() == '#' && l.peekNext() == '#') {
-				if l.advance() == '\n' {
+			for !lexer.done() && !(lexer.peek() == '#' && lexer.peekNext() == '#') {
+				if lexer.advance() == '\n' {
 					sawNewline = true
 				}
 			}
-			if l.done() {
-				return l.err("unterminated multiline comment; close it with ##")
+			if lexer.done() {
+				return lexer.err("unterminated multiline comment; close it with ##")
 			}
-			l.advance()
-			l.advance()
+			lexer.advance()
+			lexer.advance()
 			if sawNewline {
-				l.out = append(l.out, token.Token{Kind: "NEWLINE", Line: l.startL, Column: l.startC})
+				lexer.out = append(lexer.out, token.Token{Kind: "NEWLINE", Line: lexer.startL, Column: lexer.startC})
 			}
 		} else {
-			for !l.done() && l.peek() != '\n' {
-				l.advance()
+			for !lexer.done() && lexer.peek() != '\n' {
+				lexer.advance()
 			}
 		}
-	case unicode.IsLetter(r) || r == '_':
-		for unicode.IsLetter(l.peek()) || unicode.IsDigit(l.peek()) || l.peek() == '_' {
-			l.advance()
+	case unicode.IsLetter(runeValue) || runeValue == '_':
+		for unicode.IsLetter(lexer.peek()) || unicode.IsDigit(lexer.peek()) || lexer.peek() == '_' {
+			lexer.advance()
 		}
-		l.add("IDENT", nil)
-	case unicode.IsDigit(r):
-		for unicode.IsDigit(l.peek()) {
-			l.advance()
+		lexer.add("IDENT", nil)
+	case unicode.IsDigit(runeValue):
+		for unicode.IsDigit(lexer.peek()) {
+			lexer.advance()
 		}
 		kind := "INT"
-		if l.peek() == '.' && l.peekNext() != '.' && unicode.IsDigit(l.peekNext()) {
+		if lexer.peek() == '.' && lexer.peekNext() != '.' && unicode.IsDigit(lexer.peekNext()) {
 			kind = "FLOAT"
-			l.advance()
-			for unicode.IsDigit(l.peek()) {
-				l.advance()
+			lexer.advance()
+			for unicode.IsDigit(lexer.peek()) {
+				lexer.advance()
 			}
 		}
-		text := string(l.source[l.start:l.cur])
+		text := string(lexer.source[lexer.start:lexer.cur])
 		if kind == "INT" {
-			v, ok := new(big.Int).SetString(text, 10)
+			parsedInteger, ok := new(big.Int).SetString(text, 10)
 			if !ok {
-				return l.err("invalid integer literal")
+				return lexer.err("invalid integer literal")
 			}
-			l.add(kind, v)
+			lexer.add(kind, parsedInteger)
 		} else {
-			v, err := strconv.ParseFloat(text, 64)
+			parsedNumber, err := strconv.ParseFloat(text, 64)
 			if err != nil {
-				return l.err("invalid floating-point literal")
+				return lexer.err("invalid floating-point literal")
 			}
-			l.add(kind, v)
+			lexer.add(kind, parsedNumber)
 		}
-	case r == '"' || r == '\'':
-		if err := l.string(r); err != nil {
+	case runeValue == '"' || runeValue == '\'':
+		if err := lexer.string(runeValue); err != nil {
 			return err
 		}
-	case r == '.':
-		if l.peek() == '.' {
-			l.advance()
-			if l.peek() == '.' {
-				l.advance()
-				l.add("...", nil)
+	case runeValue == '.':
+		if lexer.peek() == '.' {
+			lexer.advance()
+			if lexer.peek() == '.' {
+				lexer.advance()
+				lexer.add("...", nil)
 			} else {
-				l.add("..", nil)
+				lexer.add("..", nil)
 			}
 		} else {
-			l.add(".", nil)
+			lexer.add(".", nil)
 		}
-	case strings.ContainsRune("(){}[],:;?", r):
-		l.add(string(r), nil)
-	case r == '+' || r == '-' || r == '*' || r == '/' || r == '%' || r == '=' || r == '!' || r == '<' || r == '>' || r == '&' || r == '|' || r == '^':
-		return l.operator(r)
+	case strings.ContainsRune("(){}[],:;?", runeValue):
+		lexer.add(string(runeValue), nil)
+	case runeValue == '+' || runeValue == '-' || runeValue == '*' || runeValue == '/' || runeValue == '%' || runeValue == '=' || runeValue == '!' || runeValue == '<' || runeValue == '>' || runeValue == '&' || runeValue == '|' || runeValue == '^':
+		return lexer.operator(runeValue)
 	default:
-		return l.err(fmt.Sprintf("unexpected character %q", r))
+		return lexer.err(fmt.Sprintf("unexpected character %q", runeValue))
 	}
 	return nil
 }
 
-func (l *Lexer) string(quote rune) error {
-	triple := quote == '"' && l.peek() == '"' && l.peekNext() == '"'
+func (lexer *Lexer) string(quote rune) error {
+	triple := quote == '"' && lexer.peek() == '"' && lexer.peekNext() == '"'
 	if triple {
-		l.advance()
-		l.advance()
+		lexer.advance()
+		lexer.advance()
 	}
-	var b strings.Builder
-	for !l.done() {
-		if triple && l.peek() == '"' && l.peekNext() == '"' && l.cur+2 < len(l.source) && l.source[l.cur+2] == '"' {
-			l.advance()
-			l.advance()
-			l.advance()
-			l.add("STRING", b.String())
+	var builder strings.Builder
+	for !lexer.done() {
+		if triple && lexer.peek() == '"' && lexer.peekNext() == '"' && lexer.cur+2 < len(lexer.source) && lexer.source[lexer.cur+2] == '"' {
+			lexer.advance()
+			lexer.advance()
+			lexer.advance()
+			lexer.add("STRING", builder.String())
 			return nil
 		}
-		if !triple && l.peek() == quote {
-			l.advance()
-			l.add("STRING", b.String())
+		if !triple && lexer.peek() == quote {
+			lexer.advance()
+			lexer.add("STRING", builder.String())
 			return nil
 		}
-		ch := l.advance()
+		ch := lexer.advance()
 		if !triple && ch == '\n' {
-			return l.err("unterminated string literal")
+			return lexer.err("unterminated string literal")
 		}
-		if ch == '\\' && !l.done() {
-			esc := l.advance()
+		if ch == '\\' && !lexer.done() {
+			esc := lexer.advance()
 			switch esc {
 			case 'n':
-				b.WriteRune('\n')
+				builder.WriteRune('\n')
 			case 'r':
-				b.WriteRune('\r')
+				builder.WriteRune('\r')
 			case 't':
-				b.WriteRune('\t')
+				builder.WriteRune('\t')
 			case '\\', '\'', '"':
-				b.WriteRune(esc)
+				builder.WriteRune(esc)
 			default:
-				b.WriteRune('\\')
-				b.WriteRune(esc)
+				builder.WriteRune('\\')
+				builder.WriteRune(esc)
 			}
 		} else {
-			b.WriteRune(ch)
+			builder.WriteRune(ch)
 		}
 	}
-	return l.err("unterminated string literal")
+	return lexer.err("unterminated string literal")
 }
 
-func (l *Lexer) operator(first rune) error {
-	second := l.peek()
+func (lexer *Lexer) operator(first rune) error {
+	second := lexer.peek()
 	if first == '-' && second == '>' {
-		l.advance()
-		l.add("->", nil)
+		lexer.advance()
+		lexer.add("->", nil)
 		return nil
 	}
 	if second == '=' {
-		l.advance()
-		l.add(string([]rune{first, '='}), nil)
+		lexer.advance()
+		lexer.add(string([]rune{first, '='}), nil)
 		return nil
 	}
 	if first == '*' && second == '*' {
-		l.advance()
-		l.add("**", nil)
+		lexer.advance()
+		lexer.add("**", nil)
 		return nil
 	}
 	if first == '/' && second == '/' {
-		l.advance()
-		l.add("//", nil)
+		lexer.advance()
+		lexer.add("//", nil)
 		return nil
 	}
 	if first == '&' && second == '&' {
-		l.advance()
-		l.add("&&", nil)
+		lexer.advance()
+		lexer.add("&&", nil)
 		return nil
 	}
 	if first == '|' && second == '|' {
-		l.advance()
-		l.add("||", nil)
+		lexer.advance()
+		lexer.add("||", nil)
 		return nil
 	}
 	if (first == '<' && second == '<') || (first == '>' && second == '>') {
-		l.advance()
-		l.add(string([]rune{first, second}), nil)
+		lexer.advance()
+		lexer.add(string([]rune{first, second}), nil)
 		return nil
 	}
 	if strings.ContainsRune("+-*/%=!<>&|^", first) {
-		l.add(string(first), nil)
+		lexer.add(string(first), nil)
 		return nil
 	}
-	return l.err("invalid operator")
+	return lexer.err("invalid operator")
 }

@@ -17,11 +17,11 @@ import (
 // truth centralizes Goonlang's deliberately narrow truthiness rule so if, while,
 // logical operators, assertions, and collection filters behave consistently.
 func truth(value Value, at token.Token) (bool, error) {
-	switch v := value.(type) {
+	switch typedValue := value.(type) {
 	case nil:
 		return false, nil
 	case bool:
-		return v, nil
+		return typedValue, nil
 	default:
 		return false, runtimeErr(at, "conditions must be Bool or nil, got "+typeName(value))
 	}
@@ -37,11 +37,11 @@ func applyBinary(at token.Token, left Value, op string, right Value) (Value, err
 	case "ne":
 		return !equal(left, right), nil
 	case "and", "&&":
-		b, err := truth(right, at)
-		return b, err
+		rightTruthy, err := truth(right, at)
+		return rightTruthy, err
 	case "or", "||":
-		b, err := truth(right, at)
-		return b, err
+		rightTruthy, err := truth(right, at)
+		return rightTruthy, err
 	case "in":
 		switch container := right.(type) {
 		case *Array:
@@ -61,21 +61,21 @@ func applyBinary(at token.Token, left Value, op string, right Value) (Value, err
 			}
 			return strings.Contains(container, needle), nil
 		case Range:
-			v, ok := integer(left)
-			if !ok || !v.IsInt64() {
+			integerValue, ok := integer(left)
+			if !ok || !integerValue.IsInt64() {
 				return false, nil
 			}
-			n := v.Int64()
+			integerResult := integerValue.Int64()
 			if container.Start <= container.End {
 				if container.Inclusive {
-					return n >= container.Start && n <= container.End, nil
+					return integerResult >= container.Start && integerResult <= container.End, nil
 				}
-				return n >= container.Start && n < container.End, nil
+				return integerResult >= container.Start && integerResult < container.End, nil
 			}
 			if container.Inclusive {
-				return n <= container.Start && n >= container.End, nil
+				return integerResult <= container.Start && integerResult >= container.End, nil
 			}
-			return n <= container.Start && n > container.End, nil
+			return integerResult <= container.Start && integerResult > container.End, nil
 		default:
 			return nil, runtimeErr(at, "right operand of in must be a collection")
 		}
@@ -87,25 +87,25 @@ func applyBinary(at token.Token, left Value, op string, right Value) (Value, err
 		}
 		return Range{Start: start.Int64(), End: end.Int64(), Inclusive: op == ".."}, nil
 	case "<", "<=", ">", ">=":
-		if a, ok := left.(string); ok {
-			b, ok := right.(string)
+		if leftValue, ok := left.(string); ok {
+			rightValue, ok := right.(string)
 			if !ok {
 				return nil, runtimeErr(at, "cannot compare String with "+typeName(right))
 			}
 			switch op {
 			case "<":
-				return a < b, nil
+				return leftValue < rightValue, nil
 			case "<=":
-				return a <= b, nil
+				return leftValue <= rightValue, nil
 			case ">":
-				return a > b, nil
+				return leftValue > rightValue, nil
 			default:
-				return a >= b, nil
+				return leftValue >= rightValue, nil
 			}
 		}
-		if a, ok1 := integer(left); ok1 {
-			if b, ok2 := integer(right); ok2 {
-				cmp := a.Cmp(b)
+		if leftValue, ok1 := integer(left); ok1 {
+			if rightValue, ok2 := integer(right); ok2 {
+				cmp := leftValue.Cmp(rightValue)
 				switch op {
 				case "<":
 					return cmp < 0, nil
@@ -118,108 +118,108 @@ func applyBinary(at token.Token, left Value, op string, right Value) (Value, err
 				}
 			}
 		}
-		a, ok1 := number(left)
-		b, ok2 := number(right)
+		leftValue, ok1 := number(left)
+		rightValue, ok2 := number(right)
 		if !ok1 || !ok2 {
 			return nil, runtimeErr(at, "comparison requires two numbers or two strings")
 		}
 		switch op {
 		case "<":
-			return a < b, nil
+			return leftValue < rightValue, nil
 		case "<=":
-			return a <= b, nil
+			return leftValue <= rightValue, nil
 		case ">":
-			return a > b, nil
+			return leftValue > rightValue, nil
 		default:
-			return a >= b, nil
+			return leftValue >= rightValue, nil
 		}
 	}
 
 	if op == "+" {
-		if a, ok := left.(string); ok {
-			b, ok := right.(string)
+		if leftValue, ok := left.(string); ok {
+			rightValue, ok := right.(string)
 			if ok {
-				return a + b, nil
+				return leftValue + rightValue, nil
 			}
 		}
-		if a, ok := left.(*Array); ok {
-			b, ok := right.(*Array)
+		if leftValue, ok := left.(*Array); ok {
+			rightValue, ok := right.(*Array)
 			if ok {
-				joined := append(append([]Value{}, a.Items...), b.Items...)
+				joined := append(append([]Value{}, leftValue.Items...), rightValue.Items...)
 				return &Array{Items: joined}, nil
 			}
 		}
 	}
-	if a, ok1 := integer(left); ok1 {
-		if b, ok2 := integer(right); ok2 {
+	if leftValue, ok1 := integer(left); ok1 {
+		if rightValue, ok2 := integer(right); ok2 {
 			switch op {
 			case "+":
-				return new(big.Int).Add(a, b), nil
+				return new(big.Int).Add(leftValue, rightValue), nil
 			case "-":
-				return new(big.Int).Sub(a, b), nil
+				return new(big.Int).Sub(leftValue, rightValue), nil
 			case "*":
-				return new(big.Int).Mul(a, b), nil
+				return new(big.Int).Mul(leftValue, rightValue), nil
 			case "//":
-				if b.Sign() == 0 {
+				if rightValue.Sign() == 0 {
 					return nil, runtimeErr(at, "division by zero")
 				}
-				return new(big.Int).Quo(a, b), nil
+				return new(big.Int).Quo(leftValue, rightValue), nil
 			case "%":
-				if b.Sign() == 0 {
+				if rightValue.Sign() == 0 {
 					return nil, runtimeErr(at, "division by zero")
 				}
-				return new(big.Int).Rem(a, b), nil
+				return new(big.Int).Rem(leftValue, rightValue), nil
 			case "**":
-				if !b.IsInt64() || b.Sign() < 0 || b.Int64() > 1_000_000 {
+				if !rightValue.IsInt64() || rightValue.Sign() < 0 || rightValue.Int64() > 1_000_000 {
 					return nil, runtimeErr(at, "integer exponent must be between 0 and 1000000")
 				}
-				return new(big.Int).Exp(a, b, nil), nil
+				return new(big.Int).Exp(leftValue, rightValue, nil), nil
 			case "&":
-				return new(big.Int).And(a, b), nil
+				return new(big.Int).And(leftValue, rightValue), nil
 			case "|":
-				return new(big.Int).Or(a, b), nil
+				return new(big.Int).Or(leftValue, rightValue), nil
 			case "^":
-				return new(big.Int).Xor(a, b), nil
+				return new(big.Int).Xor(leftValue, rightValue), nil
 			case "<<", ">>":
-				if !b.IsUint64() || b.Uint64() > 1_000_000 {
+				if !rightValue.IsUint64() || rightValue.Uint64() > 1_000_000 {
 					return nil, runtimeErr(at, "shift count is outside the supported range")
 				}
 				if op == "<<" {
-					return new(big.Int).Lsh(a, uint(b.Uint64())), nil
+					return new(big.Int).Lsh(leftValue, uint(rightValue.Uint64())), nil
 				}
-				return new(big.Int).Rsh(a, uint(b.Uint64())), nil
+				return new(big.Int).Rsh(leftValue, uint(rightValue.Uint64())), nil
 			}
 		}
 	}
-	a, ok1 := number(left)
-	b, ok2 := number(right)
+	leftValue, ok1 := number(left)
+	rightValue, ok2 := number(right)
 	if !ok1 || !ok2 {
 		return nil, runtimeErr(at, "operator "+op+" requires compatible values")
 	}
 	switch op {
 	case "+":
-		return a + b, nil
+		return leftValue + rightValue, nil
 	case "-":
-		return a - b, nil
+		return leftValue - rightValue, nil
 	case "*":
-		return a * b, nil
+		return leftValue * rightValue, nil
 	case "/":
-		if b == 0 {
+		if rightValue == 0 {
 			return nil, runtimeErr(at, "division by zero")
 		}
-		return a / b, nil
+		return leftValue / rightValue, nil
 	case "//":
-		if b == 0 {
+		if rightValue == 0 {
 			return nil, runtimeErr(at, "division by zero")
 		}
-		return math.Floor(a / b), nil
+		return math.Floor(leftValue / rightValue), nil
 	case "%":
-		if b == 0 {
+		if rightValue == 0 {
 			return nil, runtimeErr(at, "division by zero")
 		}
-		return math.Mod(a, b), nil
+		return math.Mod(leftValue, rightValue), nil
 	case "**":
-		return math.Pow(a, b), nil
+		return math.Pow(leftValue, rightValue), nil
 	default:
 		return nil, runtimeErr(at, "unsupported operator "+op)
 	}
@@ -228,50 +228,50 @@ func applyBinary(at token.Token, left Value, op string, right Value) (Value, err
 // iterableValues snapshots map keys in sorted order and caps materialized
 // ranges, keeping iteration deterministic and protecting accidental huge loops.
 func iterableValues(value Value, at token.Token) ([]Value, error) {
-	switch v := value.(type) {
+	switch typedValue := value.(type) {
 	case *Array:
-		return v.Items, nil
+		return typedValue.Items, nil
 	case string:
 		result := []Value{}
-		for _, r := range v {
-			result = append(result, string(r))
+		for _, runeValue := range typedValue {
+			result = append(result, string(runeValue))
 		}
 		return result, nil
 	case map[string]Value:
-		keys := make([]string, 0, len(v))
-		for k := range v {
-			keys = append(keys, k)
+		keys := make([]string, 0, len(typedValue))
+		for key := range typedValue {
+			keys = append(keys, key)
 		}
 		sort.Strings(keys)
 		result := make([]Value, len(keys))
-		for n, k := range keys {
-			result[n] = k
+		for keyIndex, key := range keys {
+			result[keyIndex] = key
 		}
 		return result, nil
 	case Range:
-		distance := new(big.Int).Sub(big.NewInt(v.End), big.NewInt(v.Start))
+		distance := new(big.Int).Sub(big.NewInt(typedValue.End), big.NewInt(typedValue.Start))
 		distance.Abs(distance)
 		if distance.Cmp(big.NewInt(1_000_000)) > 0 {
 			return nil, runtimeErr(at, "range exceeds the one-million-item safety limit")
 		}
 		result := []Value{}
-		if v.Start <= v.End {
-			for n := v.Start; ; n++ {
-				if (!v.Inclusive && n >= v.End) || (v.Inclusive && n > v.End) {
+		if typedValue.Start <= typedValue.End {
+			for currentValue := typedValue.Start; ; currentValue++ {
+				if (!typedValue.Inclusive && currentValue >= typedValue.End) || (typedValue.Inclusive && currentValue > typedValue.End) {
 					break
 				}
-				result = append(result, big.NewInt(n))
-				if n == math.MaxInt64 || n == v.End {
+				result = append(result, big.NewInt(currentValue))
+				if currentValue == math.MaxInt64 || currentValue == typedValue.End {
 					break
 				}
 			}
 		} else {
-			for n := v.Start; ; n-- {
-				if (!v.Inclusive && n <= v.End) || (v.Inclusive && n < v.End) {
+			for currentValue := typedValue.Start; ; currentValue-- {
+				if (!typedValue.Inclusive && currentValue <= typedValue.End) || (typedValue.Inclusive && currentValue < typedValue.End) {
 					break
 				}
-				result = append(result, big.NewInt(n))
-				if n == math.MinInt64 || n == v.End {
+				result = append(result, big.NewInt(currentValue))
+				if currentValue == math.MinInt64 || currentValue == typedValue.End {
 					break
 				}
 			}
@@ -283,44 +283,44 @@ func iterableValues(value Value, at token.Token) ([]Value, error) {
 }
 
 func getIndex(object, key Value, at token.Token) (Value, error) {
-	switch v := object.(type) {
+	switch typedObject := object.(type) {
 	case *Array:
 		idx, ok := integer(key)
 		if !ok || !idx.IsInt64() {
 			return nil, runtimeErr(at, "array index must be an integer")
 		}
 		index := idx.Int64()
-		if index < -int64(len(v.Items)) || index >= int64(len(v.Items)) {
+		if index < -int64(len(typedObject.Items)) || index >= int64(len(typedObject.Items)) {
 			return nil, runtimeErr(at, "array index out of range")
 		}
-		n := int(index)
-		if n < 0 {
-			n += len(v.Items)
+		integerIndex := int(index)
+		if integerIndex < 0 {
+			integerIndex += len(typedObject.Items)
 		}
-		if n < 0 || n >= len(v.Items) {
+		if integerIndex < 0 || integerIndex >= len(typedObject.Items) {
 			return nil, runtimeErr(at, "array index out of range")
 		}
-		return v.Items[n], nil
+		return typedObject.Items[integerIndex], nil
 	case string:
 		idx, ok := integer(key)
 		if !ok || !idx.IsInt64() {
 			return nil, runtimeErr(at, "string index must be an integer")
 		}
-		runes := []rune(v)
+		runes := []rune(typedObject)
 		index := idx.Int64()
 		if index < -int64(len(runes)) || index >= int64(len(runes)) {
 			return nil, runtimeErr(at, "string index out of range")
 		}
-		n := int(index)
-		if n < 0 {
-			n += len(runes)
+		integerIndex := int(index)
+		if integerIndex < 0 {
+			integerIndex += len(runes)
 		}
-		if n < 0 || n >= len(runes) {
+		if integerIndex < 0 || integerIndex >= len(runes) {
 			return nil, runtimeErr(at, "string index out of range")
 		}
-		return string(runes[n]), nil
+		return string(runes[integerIndex]), nil
 	case map[string]Value:
-		return v[display(key)], nil
+		return typedObject[display(key)], nil
 	default:
 		return nil, runtimeErr(at, "value of type "+typeName(object)+" cannot be indexed")
 	}
@@ -329,100 +329,100 @@ func getIndex(object, key Value, at token.Token) (Value, error) {
 // getProperty resolves the common property syntax for maps, instances, modules,
 // and native objects. Native methods are wrapped as ordinary callables, which
 // lets the parser remain unaware of built-in library types.
-func getProperty(i *Interpreter, object Value, name string, at token.Token) (Value, error) {
-	switch v := object.(type) {
+func getProperty(interpreter *Interpreter, object Value, name string, at token.Token) (Value, error) {
+	switch typedObject := object.(type) {
 	case map[string]Value:
-		if value, ok := v[name]; ok {
+		if value, ok := typedObject[name]; ok {
 			return value, nil
 		}
 		if name == "length" {
-			return big.NewInt(int64(len(v))), nil
+			return big.NewInt(int64(len(typedObject))), nil
 		}
 		if name == "get" || name == "set" || name == "contains" || name == "keys" || name == "values" || name == "remove" {
-			return boundMapMethod(v, name), nil
+			return boundMapMethod(typedObject, name), nil
 		}
 		return nil, runtimeErr(at, "map has no key "+name)
 	case *Module:
 		if strings.HasPrefix(name, "_") {
 			return nil, runtimeErr(at, "module member "+name+" is private")
 		}
-		value, ok := v.Values[name]
+		value, ok := typedObject.Values[name]
 		if !ok {
 			return nil, runtimeErr(at, "module has no name "+name)
 		}
 		return value, nil
 	case *GoonlangInstance:
-		if value, ok := v.Fields[name]; ok {
+		if value, ok := typedObject.Fields[name]; ok {
 			return value, nil
 		}
-		if fn, owner, ok := v.Class.findMethodOwner(name); ok {
-			return &BoundMethod{Function: fn, Receiver: v, Owner: owner}, nil
+		if fn, owner, ok := typedObject.Class.findMethodOwner(name); ok {
+			return &BoundMethod{Function: fn, Receiver: typedObject, Owner: owner}, nil
 		}
-		return nil, runtimeErr(at, v.Class.Name+" has no member "+name)
+		return nil, runtimeErr(at, typedObject.Class.Name+" has no member "+name)
 	case *GoonlangClass:
-		if fn, owner, ok := v.findMethodOwner(name); ok {
+		if fn, owner, ok := typedObject.findMethodOwner(name); ok {
 			return &BoundMethod{Function: fn, Owner: owner}, nil
 		}
 	case *NativeObject:
-		if value, ok := v.Fields[name]; ok {
+		if value, ok := typedObject.Fields[name]; ok {
 			return value, nil
 		}
-		if method, ok := v.Methods[name]; ok {
-			return &NativeFunction{Name: v.Kind + "." + name, Call: method}, nil
+		if method, ok := typedObject.Methods[name]; ok {
+			return &NativeFunction{Name: typedObject.Kind + "." + name, Call: method}, nil
 		}
-		return nil, runtimeErr(at, v.Kind+" has no member "+name)
+		return nil, runtimeErr(at, typedObject.Kind+" has no member "+name)
 	case *Array:
 		if name == "length" {
-			return big.NewInt(int64(len(v.Items))), nil
+			return big.NewInt(int64(len(typedObject.Items))), nil
 		}
 		if name == "push" || name == "pop" || name == "each" || name == "map" || name == "filter" || name == "reduce" || name == "contains" || name == "join" {
-			return boundArrayMethod(i, v, name), nil
+			return boundArrayMethod(interpreter, typedObject, name), nil
 		}
 	case string:
 		if name == "length" {
-			return big.NewInt(int64(utf8.RuneCountInString(v))), nil
+			return big.NewInt(int64(utf8.RuneCountInString(typedObject))), nil
 		}
 		if strings.Contains(" split replace contains starts_w ends_w trim lower upper ", " "+name+" ") {
-			return boundStringMethod(v, name), nil
+			return boundStringMethod(typedObject, name), nil
 		}
 	case Range:
 		if name == "start" {
-			return big.NewInt(v.Start), nil
+			return big.NewInt(typedObject.Start), nil
 		}
 		if name == "end" {
-			return big.NewInt(v.End), nil
+			return big.NewInt(typedObject.End), nil
 		}
 	}
 	return nil, runtimeErr(at, "value of type "+typeName(object)+" has no member "+name)
 }
 
 func setProperty(object Value, name string, value Value, at token.Token) error {
-	switch v := object.(type) {
+	switch typedObject := object.(type) {
 	case map[string]Value:
-		v[name] = value
+		typedObject[name] = value
 		return nil
 	case *GoonlangInstance:
-		v.Fields[name] = value
+		typedObject.Fields[name] = value
 		return nil
 	case *NativeObject:
-		v.Fields[name] = value
+		typedObject.Fields[name] = value
 		return nil
 	default:
 		return runtimeErr(at, "properties cannot be assigned on "+typeName(object))
 	}
 }
 
-func (c *GoonlangClass) findMethodOwner(name string) (*Function, *GoonlangClass, bool) {
-	if fn, ok := c.Methods[name]; ok {
-		return fn, c, true
+func (class *GoonlangClass) findMethodOwner(name string) (*Function, *GoonlangClass, bool) {
+	if fn, ok := class.Methods[name]; ok {
+		return fn, class, true
 	}
-	if c.Parent != nil {
-		return c.Parent.findMethodOwner(name)
+	if class.Parent != nil {
+		return class.Parent.findMethodOwner(name)
 	}
 	return nil, nil, false
 }
 
-func boundArrayMethod(i *Interpreter, array *Array, name string) Value {
+func boundArrayMethod(interpreter *Interpreter, array *Array, name string) Value {
 	return &NativeFunction{Name: "Array." + name, Call: func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		need := func(count int) error {
 			if len(args) != count {
@@ -466,8 +466,8 @@ func boundArrayMethod(i *Interpreter, array *Array, name string) Value {
 				return nil, runtimeErr(at, "join separator must be String")
 			}
 			parts := make([]string, len(array.Items))
-			for n, item := range array.Items {
-				parts[n] = display(item)
+			for index, item := range array.Items {
+				parts[index] = display(item)
 			}
 			return strings.Join(parts, sep), nil
 		case "each", "map", "filter":
@@ -476,7 +476,7 @@ func boundArrayMethod(i *Interpreter, array *Array, name string) Value {
 			}
 			result := []Value{}
 			for _, item := range array.Items {
-				callback, err := i.call(args[0], []Value{item}, nil, at)
+				callback, err := interpreter.call(args[0], []Value{item}, nil, at)
 				if err != nil {
 					return nil, err
 				}
@@ -486,9 +486,9 @@ func boundArrayMethod(i *Interpreter, array *Array, name string) Value {
 				if name == "map" {
 					result = append(result, callback)
 				} else {
-					ok, e := truth(callback, at)
-					if e != nil {
-						return nil, e
+					ok, err := truth(callback, at)
+					if err != nil {
+						return nil, err
 					}
 					if ok {
 						result = append(result, item)
@@ -506,7 +506,7 @@ func boundArrayMethod(i *Interpreter, array *Array, name string) Value {
 			acc := args[0]
 			for _, item := range array.Items {
 				var err error
-				acc, err = i.call(args[1], []Value{acc, item}, nil, at)
+				acc, err = interpreter.call(args[1], []Value{acc, item}, nil, at)
 				if err != nil {
 					return nil, err
 				}
@@ -565,11 +565,11 @@ func boundMapMethod(hash map[string]Value, name string) Value {
 			}
 			sort.Strings(keys)
 			values := make([]Value, len(keys))
-			for n, key := range keys {
+			for keyIndex, key := range keys {
 				if name == "keys" {
-					values[n] = key
+					values[keyIndex] = key
 				} else {
-					values[n] = hash[key]
+					values[keyIndex] = hash[key]
 				}
 			}
 			return &Array{Items: values}, nil
@@ -602,8 +602,8 @@ func boundStringMethod(receiver, name string) Value {
 		case "split":
 			parts := strings.Split(receiver, arg)
 			result := make([]Value, len(parts))
-			for n, s := range parts {
-				result[n] = s
+			for partIndex, part := range parts {
+				result[partIndex] = part
 			}
 			return &Array{Items: result}, nil
 		case "replace":
@@ -625,7 +625,7 @@ func boundStringMethod(receiver, name string) Value {
 	}}
 }
 
-func (i *Interpreter) interpolate(source string, env *Environment, at token.Token) (string, error) {
+func (interpreter *Interpreter) interpolate(source string, env *Environment, at token.Token) (string, error) {
 	var out strings.Builder
 	for pos := 0; pos < len(source); {
 		start := strings.Index(source[pos:], "#{")
@@ -683,7 +683,7 @@ func (i *Interpreter) interpolate(source string, env *Environment, at token.Toke
 		if !ok {
 			return "", runtimeErr(at, "interpolation must contain an expression")
 		}
-		value, err := i.evaluate(stmt.Expression, env)
+		value, err := interpreter.evaluate(stmt.Expression, env)
 		if err != nil {
 			return "", err
 		}

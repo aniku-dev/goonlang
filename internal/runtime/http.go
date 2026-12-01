@@ -22,12 +22,12 @@ type httpServer struct {
 	middleware  []Value
 }
 
-func (i *Interpreter) httpModule() *Module {
-	serverFactory := native("http.Server", func(i *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+func (interpreter *Interpreter) httpModule() *Module {
+	serverFactory := native("http.Server", func(interpreter *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("http.Server", args, 0, 0, at); err != nil {
 			return nil, err
 		}
-		return newHTTPServer(i), nil
+		return newHTTPServer(interpreter), nil
 	})
 	return &Module{Values: map[string]Value{
 		"Server": serverFactory,
@@ -36,8 +36,8 @@ func (i *Interpreter) httpModule() *Module {
 	}}
 }
 
-func newHTTPServer(i *Interpreter) *NativeObject {
-	server := &httpServer{interpreter: i}
+func newHTTPServer(interpreter *Interpreter) *NativeObject {
+	server := &httpServer{interpreter: interpreter}
 	obj := &NativeObject{Kind: "HTTPServer", Fields: map[string]Value{}, Methods: map[string]func(*Interpreter, []Value, map[string]Value, token.Token) (Value, error){}}
 	register := func(method string) func(*Interpreter, []Value, map[string]Value, token.Token) (Value, error) {
 		return func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
@@ -105,13 +105,13 @@ func isCallable(value Value) bool {
 	return false
 }
 
-func (s *httpServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+func (server *httpServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	// The VM currently uses ordinary Go maps for lexical environments. Serialize
 	// handler execution until a VM with request-local scheduling is introduced.
-	s.interpreter.httpMu.Lock()
-	defer s.interpreter.httpMu.Unlock()
+	server.interpreter.httpMu.Lock()
+	defer server.interpreter.httpMu.Unlock()
 	tracker := &responseTracker{ResponseWriter: writer}
-	if err := s.dispatch(tracker, request); err != nil {
+	if err := server.dispatch(tracker, request); err != nil {
 		if !tracker.sent {
 			http.Error(tracker, err.Error(), http.StatusInternalServerError)
 		}
@@ -125,20 +125,20 @@ type responseTracker struct {
 	sent bool
 }
 
-func (w *responseTracker) WriteHeader(status int) {
-	if w.sent {
+func (response *responseTracker) WriteHeader(status int) {
+	if response.sent {
 		return
 	}
-	w.sent = true
-	w.ResponseWriter.WriteHeader(status)
+	response.sent = true
+	response.ResponseWriter.WriteHeader(status)
 }
-func (w *responseTracker) Write(data []byte) (int, error) {
-	if !w.sent {
-		w.WriteHeader(http.StatusOK)
+func (response *responseTracker) Write(data []byte) (int, error) {
+	if !response.sent {
+		response.WriteHeader(http.StatusOK)
 	}
-	return w.ResponseWriter.Write(data)
+	return response.ResponseWriter.Write(data)
 }
-func (s *httpServer) dispatch(writer http.ResponseWriter, request *http.Request) error {
+func (server *httpServer) dispatch(writer http.ResponseWriter, request *http.Request) error {
 	tracker, ok := writer.(*responseTracker)
 	if !ok {
 		tracker = &responseTracker{ResponseWriter: writer}
@@ -148,8 +148,8 @@ func (s *httpServer) dispatch(writer http.ResponseWriter, request *http.Request)
 	// request-local parameter map for the handler.
 	params := map[string]Value{}
 	var route *httpRoute
-	for idx := range s.routes {
-		candidate := &s.routes[idx]
+	for idx := range server.routes {
+		candidate := &server.routes[idx]
 		if candidate.Method != request.Method && candidate.Method != "*" {
 			continue
 		}
@@ -163,21 +163,21 @@ func (s *httpServer) dispatch(writer http.ResponseWriter, request *http.Request)
 	responseObject := newHTTPResponse(tracker)
 	var run func(int) error
 	run = func(index int) error {
-		if index < len(s.middleware) {
+		if index < len(server.middleware) {
 			next := native("http.next", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 				if len(args) != 0 {
 					return nil, runtimeErr(at, "next expects no arguments")
 				}
 				return nil, run(index + 1)
 			})
-			_, err := s.interpreter.call(s.middleware[index], []Value{requestObject, responseObject, next}, nil, token.Token{})
+			_, err := server.interpreter.call(server.middleware[index], []Value{requestObject, responseObject, next}, nil, token.Token{})
 			return err
 		}
 		if route == nil {
 			http.NotFound(tracker, request)
 			return nil
 		}
-		_, err := s.interpreter.call(route.Handler, []Value{requestObject, responseObject}, nil, token.Token{})
+		_, err := server.interpreter.call(route.Handler, []Value{requestObject, responseObject}, nil, token.Token{})
 		return err
 	}
 	if err := run(0); err != nil {
@@ -199,16 +199,16 @@ func matchHTTPPath(pattern, actual string) (map[string]Value, bool) {
 		return nil, false
 	}
 	params := map[string]Value{}
-	for n, part := range want {
+	for segmentIndex, part := range want {
 		if strings.HasPrefix(part, ":") {
-			params[strings.TrimPrefix(part, ":")] = have[n]
+			params[strings.TrimPrefix(part, ":")] = have[segmentIndex]
 			continue
 		}
 		if strings.HasPrefix(part, "{") && strings.HasSuffix(part, "}") {
-			params[strings.TrimSuffix(strings.TrimPrefix(part, "{"), "}")] = have[n]
+			params[strings.TrimSuffix(strings.TrimPrefix(part, "{"), "}")] = have[segmentIndex]
 			continue
 		}
-		if part != have[n] {
+		if part != have[segmentIndex] {
 			return nil, false
 		}
 	}
@@ -224,8 +224,8 @@ func newHTTPRequest(request *http.Request, params map[string]Value) *NativeObjec
 			query[key] = values[0]
 		} else {
 			items := make([]Value, len(values))
-			for n, value := range values {
-				items[n] = value
+			for valueIndex, value := range values {
+				items[valueIndex] = value
 			}
 			query[key] = &Array{Items: items}
 		}
@@ -236,8 +236,8 @@ func newHTTPRequest(request *http.Request, params map[string]Value) *NativeObjec
 			headers[strings.ToLower(key)] = values[0]
 		} else {
 			items := make([]Value, len(values))
-			for n, value := range values {
-				items[n] = value
+			for valueIndex, value := range values {
+				items[valueIndex] = value
 			}
 			headers[strings.ToLower(key)] = &Array{Items: items}
 		}

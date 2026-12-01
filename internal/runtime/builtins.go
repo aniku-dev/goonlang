@@ -29,81 +29,81 @@ func requireArgs(name string, args []Value, min, max int, at token.Token) error 
 	return nil
 }
 
-func (i *Interpreter) installBuiltins() {
-	i.Globals.Define("puts", native("puts", func(i *Interpreter, args []Value, _ map[string]Value, _ token.Token) (Value, error) {
+func (interpreter *Interpreter) installBuiltins() {
+	interpreter.Globals.Define("puts", native("puts", func(interpreter *Interpreter, args []Value, _ map[string]Value, _ token.Token) (Value, error) {
 		for _, value := range args {
-			if _, err := fmt.Fprintln(i.Out, display(value)); err != nil {
+			if _, err := fmt.Fprintln(interpreter.Out, display(value)); err != nil {
 				return nil, err
 			}
 		}
 		return nil, nil
 	}), false)
-	i.Globals.Define("print", native("print", func(i *Interpreter, args []Value, _ map[string]Value, _ token.Token) (Value, error) {
+	interpreter.Globals.Define("print", native("print", func(interpreter *Interpreter, args []Value, _ map[string]Value, _ token.Token) (Value, error) {
 		for _, value := range args {
-			if _, err := io.WriteString(i.Out, display(value)); err != nil {
+			if _, err := io.WriteString(interpreter.Out, display(value)); err != nil {
 				return nil, err
 			}
 		}
 		return nil, nil
 	}), false)
-	i.Globals.Define("len", native("len", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("len", native("len", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("len", args, 1, 1, at); err != nil {
 			return nil, err
 		}
-		switch v := args[0].(type) {
+		switch typedValue := args[0].(type) {
 		case string:
-			return big.NewInt(int64(len([]rune(v)))), nil
+			return big.NewInt(int64(len([]rune(typedValue)))), nil
 		case *Array:
-			return big.NewInt(int64(len(v.Items))), nil
+			return big.NewInt(int64(len(typedValue.Items))), nil
 		case map[string]Value:
-			return big.NewInt(int64(len(v))), nil
+			return big.NewInt(int64(len(typedValue))), nil
 		default:
 			return nil, runtimeErr(at, "len expects String, Array, or Hash")
 		}
 	}), false)
-	i.Globals.Define("str", native("str", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("str", native("str", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("str", args, 1, 1, at); err != nil {
 			return nil, err
 		}
 		return display(args[0]), nil
 	}), false)
-	i.Globals.Define("int", native("int", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("int", native("int", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("int", args, 1, 1, at); err != nil {
 			return nil, err
 		}
-		if n, ok := integer(args[0]); ok {
-			return n, nil
+		if integerValue, ok := integer(args[0]); ok {
+			return integerValue, nil
 		}
-		if s, ok := args[0].(string); ok {
-			n, ok := new(big.Int).SetString(strings.TrimSpace(s), 10)
+		if text, ok := args[0].(string); ok {
+			parsedInteger, ok := new(big.Int).SetString(strings.TrimSpace(text), 10)
 			if ok {
-				return n, nil
+				return parsedInteger, nil
 			}
 		}
 		return nil, runtimeErr(at, "int cannot convert "+typeName(args[0]))
 	}), false)
-	i.Globals.Define("float", native("float", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("float", native("float", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("float", args, 1, 1, at); err != nil {
 			return nil, err
 		}
-		if n, ok := number(args[0]); ok {
-			return n, nil
+		if numberValue, ok := number(args[0]); ok {
+			return numberValue, nil
 		}
-		if s, ok := args[0].(string); ok {
-			n, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+		if text, ok := args[0].(string); ok {
+			parsedNumber, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
 			if err == nil {
-				return n, nil
+				return parsedNumber, nil
 			}
 		}
 		return nil, runtimeErr(at, "float cannot convert "+typeName(args[0]))
 	}), false)
-	i.Globals.Define("type", native("type", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("type", native("type", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("type", args, 1, 1, at); err != nil {
 			return nil, err
 		}
 		return typeName(args[0]), nil
 	}), false)
-	i.Globals.Define("assert", native("assert", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("assert", native("assert", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("assert", args, 1, 2, at); err != nil {
 			return nil, err
 		}
@@ -120,7 +120,7 @@ func (i *Interpreter) installBuiltins() {
 		}
 		return nil, runtimeErr(at, message)
 	}), false)
-	i.Globals.Define("read", native("read", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("read", native("read", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("read", args, 1, 1, at); err != nil {
 			return nil, err
 		}
@@ -134,7 +134,7 @@ func (i *Interpreter) installBuiltins() {
 		}
 		return string(data), nil
 	}), false)
-	i.Globals.Define("write", native("write", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("write", native("write", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("write", args, 2, 2, at); err != nil {
 			return nil, err
 		}
@@ -147,7 +147,7 @@ func (i *Interpreter) installBuiltins() {
 		}
 		return nil, nil
 	}), false)
-	i.Globals.Define("env", native("env", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+	interpreter.Globals.Define("env", native("env", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("env", args, 1, 2, at); err != nil {
 			return nil, err
 		}
@@ -166,27 +166,27 @@ func (i *Interpreter) installBuiltins() {
 	for _, keyword := range []string{"true", "false", "nil"} {
 		_ = keyword
 	} // Literals are emitted directly by the parser.
-	i.Globals.Define("ARGS", &Array{Items: []Value{}}, true)
+	interpreter.Globals.Define("ARGS", &Array{Items: []Value{}}, true)
 }
 
-func (i *Interpreter) SetArgs(args []string) {
+func (interpreter *Interpreter) SetArgs(args []string) {
 	values := make([]Value, len(args))
-	for n, arg := range args {
-		values[n] = arg
+	for argumentIndex, arg := range args {
+		values[argumentIndex] = arg
 	}
-	i.Globals.Define("ARGS", &Array{Items: values}, true)
+	interpreter.Globals.Define("ARGS", &Array{Items: values}, true)
 }
 
-func (i *Interpreter) installStandardModules() {
+func (interpreter *Interpreter) installStandardModules() {
 	// Standard modules are native-backed values in the same namespace as source
 	// modules. Language code imports them with the same get/from syntax.
-	i.stdModules["json"] = jsonModule()
-	i.stdModules["math"] = mathModule()
-	i.stdModules["io"] = ioModule()
-	i.stdModules["time"] = timeModule()
-	i.stdModules["path"] = pathModule()
-	i.stdModules["os"] = osModule()
-	i.stdModules["net.http"] = i.httpModule()
+	interpreter.stdModules["json"] = jsonModule()
+	interpreter.stdModules["math"] = mathModule()
+	interpreter.stdModules["io"] = ioModule()
+	interpreter.stdModules["time"] = timeModule()
+	interpreter.stdModules["path"] = pathModule()
+	interpreter.stdModules["os"] = osModule()
+	interpreter.stdModules["net.http"] = interpreter.httpModule()
 }
 
 func jsonModule() *Module {
@@ -221,28 +221,28 @@ func jsonModule() *Module {
 }
 
 func fromJSON(value any) (Value, error) {
-	switch v := value.(type) {
+	switch typedValue := value.(type) {
 	case nil, bool, string:
-		return v, nil
+		return typedValue, nil
 	case json.Number:
-		if integer, ok := new(big.Int).SetString(string(v), 10); ok {
+		if integer, ok := new(big.Int).SetString(string(typedValue), 10); ok {
 			return integer, nil
 		}
-		number, err := v.Float64()
+		number, err := typedValue.Float64()
 		return number, err
 	case []any:
-		items := make([]Value, len(v))
-		for n, child := range v {
+		items := make([]Value, len(typedValue))
+		for key, child := range typedValue {
 			converted, err := fromJSON(child)
 			if err != nil {
 				return nil, err
 			}
-			items[n] = converted
+			items[key] = converted
 		}
 		return &Array{Items: items}, nil
 	case map[string]any:
 		result := map[string]Value{}
-		for key, child := range v {
+		for key, child := range typedValue {
 			converted, err := fromJSON(child)
 			if err != nil {
 				return nil, err
@@ -256,23 +256,23 @@ func fromJSON(value any) (Value, error) {
 }
 
 func toJSON(value Value) any {
-	switch v := value.(type) {
+	switch typedValue := value.(type) {
 	case *Array:
-		out := make([]any, len(v.Items))
-		for n, item := range v.Items {
-			out[n] = toJSON(item)
+		out := make([]any, len(typedValue.Items))
+		for index, item := range typedValue.Items {
+			out[index] = toJSON(item)
 		}
 		return out
 	case map[string]Value:
 		out := map[string]any{}
-		for key, item := range v {
+		for key, item := range typedValue {
 			out[key] = toJSON(item)
 		}
 		return out
 	case *big.Int:
-		return json.Number(v.String())
+		return json.Number(typedValue.String())
 	case Range:
-		return map[string]any{"start": v.Start, "end": v.End, "inclusive": v.Inclusive}
+		return map[string]any{"start": typedValue.Start, "end": typedValue.End, "inclusive": typedValue.Inclusive}
 	case *Function, *NativeFunction, *BoundMethod, *GoonlangClass, *GoonlangInstance:
 		return display(value)
 	default:
@@ -287,21 +287,21 @@ func mathModule() *Module {
 			if err := requireArgs("math.sqrt", args, 1, 1, at); err != nil {
 				return nil, err
 			}
-			n, ok := number(args[0])
-			if !ok || n < 0 {
+			numberValue, ok := number(args[0])
+			if !ok || numberValue < 0 {
 				return nil, runtimeErr(at, "math.sqrt expects a non-negative number")
 			}
-			return math.Sqrt(n), nil
+			return math.Sqrt(numberValue), nil
 		}),
 		"abs": native("math.abs", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 			if err := requireArgs("math.abs", args, 1, 1, at); err != nil {
 				return nil, err
 			}
-			if n, ok := integer(args[0]); ok {
-				return new(big.Int).Abs(n), nil
+			if integerValue, ok := integer(args[0]); ok {
+				return new(big.Int).Abs(integerValue), nil
 			}
-			if n, ok := number(args[0]); ok {
-				return math.Abs(n), nil
+			if numberValue, ok := number(args[0]); ok {
+				return math.Abs(numberValue), nil
 			}
 			return nil, runtimeErr(at, "math.abs expects a number")
 		}),
@@ -309,32 +309,32 @@ func mathModule() *Module {
 			if err := requireArgs("math.pow", args, 2, 2, at); err != nil {
 				return nil, err
 			}
-			a, ok1 := number(args[0])
-			b, ok2 := number(args[1])
+			firstNumber, ok1 := number(args[0])
+			secondNumber, ok2 := number(args[1])
 			if !ok1 || !ok2 {
 				return nil, runtimeErr(at, "math.pow expects numbers")
 			}
-			return math.Pow(a, b), nil
+			return math.Pow(firstNumber, secondNumber), nil
 		}),
 		"floor": native("math.floor", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 			if err := requireArgs("math.floor", args, 1, 1, at); err != nil {
 				return nil, err
 			}
-			n, ok := number(args[0])
+			numberValue, ok := number(args[0])
 			if !ok {
 				return nil, runtimeErr(at, "math.floor expects a number")
 			}
-			return math.Floor(n), nil
+			return math.Floor(numberValue), nil
 		}),
 		"ceil": native("math.ceil", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 			if err := requireArgs("math.ceil", args, 1, 1, at); err != nil {
 				return nil, err
 			}
-			n, ok := number(args[0])
+			numberValue, ok := number(args[0])
 			if !ok {
 				return nil, runtimeErr(at, "math.ceil expects a number")
 			}
-			return math.Ceil(n), nil
+			return math.Ceil(numberValue), nil
 		}),
 	}
 	return &Module{Values: values}
@@ -345,11 +345,11 @@ func ioModule() *Module {
 		if err := requireArgs("io.read", args, 1, 1, at); err != nil {
 			return nil, err
 		}
-		p, ok := args[0].(string)
+		filePath, ok := args[0].(string)
 		if !ok {
 			return nil, runtimeErr(at, "io.read path must be String")
 		}
-		data, err := os.ReadFile(p)
+		data, err := os.ReadFile(filePath)
 		if err != nil {
 			return nil, runtimeErr(at, err.Error())
 		}
@@ -359,11 +359,11 @@ func ioModule() *Module {
 		if err := requireArgs("io.write", args, 2, 2, at); err != nil {
 			return nil, err
 		}
-		p, ok := args[0].(string)
+		filePath, ok := args[0].(string)
 		if !ok {
 			return nil, runtimeErr(at, "io.write path must be String")
 		}
-		if err := os.WriteFile(p, []byte(display(args[1])), 0o644); err != nil {
+		if err := os.WriteFile(filePath, []byte(display(args[1])), 0o644); err != nil {
 			return nil, runtimeErr(at, err.Error())
 		}
 		return nil, nil
@@ -458,12 +458,12 @@ func pathModule() *Module {
 			return nil, err
 		}
 		values := make([]string, len(args))
-		for n, value := range args {
+		for argumentIndex, value := range args {
 			text, ok := value.(string)
 			if !ok {
 				return nil, runtimeErr(at, name+" arguments must be String")
 			}
-			values[n] = text
+			values[argumentIndex] = text
 		}
 		return values, nil
 	}
@@ -561,11 +561,11 @@ func timeModule() *Module {
 			if err := requireArgs("time.sleep", args, 1, 1, at); err != nil {
 				return nil, err
 			}
-			n, ok := integer(args[0])
-			if !ok || !n.IsInt64() {
+			integerValue, ok := integer(args[0])
+			if !ok || !integerValue.IsInt64() {
 				return nil, runtimeErr(at, "time.sleep expects milliseconds as an Int")
 			}
-			time.Sleep(time.Duration(n.Int64()) * time.Millisecond)
+			time.Sleep(time.Duration(integerValue.Int64()) * time.Millisecond)
 			return nil, nil
 		}),
 	}}

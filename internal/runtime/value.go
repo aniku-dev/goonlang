@@ -71,7 +71,7 @@ type RuntimeError struct {
 	Message string
 }
 
-func (e *RuntimeError) Error() string { return e.Message }
+func (runtimeError *RuntimeError) Error() string { return runtimeError.Message }
 
 type ReturnSignal struct{ Value Value }
 type BreakSignal struct{}
@@ -81,77 +81,77 @@ func (ReturnSignal) Error() string   { return "return" }
 func (BreakSignal) Error() string    { return "break" }
 func (ContinueSignal) Error() string { return "continue" }
 
-func display(v Value) string {
-	return displayDepth(v, 0)
+func display(value Value) string {
+	return displayDepth(value, 0)
 }
 
 // displayDepth bounds recursive formatting so a self-referential array or hash
 // remains inspectable instead of recursing until the Go stack is exhausted.
-func displayDepth(v Value, depth int) string {
+func displayDepth(value Value, depth int) string {
 	if depth > 64 {
 		return "<nested>"
 	}
-	switch x := v.(type) {
+	switch typedValue := value.(type) {
 	case nil:
 		return "nil"
 	case bool:
-		if x {
+		if typedValue {
 			return "true"
 		}
 		return "false"
 	case string:
-		return x
+		return typedValue
 	case *big.Int:
-		return x.String()
+		return typedValue.String()
 	case int64:
-		return strconv.FormatInt(x, 10)
+		return strconv.FormatInt(typedValue, 10)
 	case float64:
-		if math.IsNaN(x) {
+		if math.IsNaN(typedValue) {
 			return "nan"
 		}
-		return strconv.FormatFloat(x, 'g', -1, 64)
+		return strconv.FormatFloat(typedValue, 'g', -1, 64)
 	case *Array:
-		parts := make([]string, len(x.Items))
-		for i, item := range x.Items {
-			parts[i] = displayDepth(item, depth+1)
+		parts := make([]string, len(typedValue.Items))
+		for index, item := range typedValue.Items {
+			parts[index] = displayDepth(item, depth+1)
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
 	case map[string]Value:
-		parts := make([]string, 0, len(x))
-		keys := make([]string, 0, len(x))
-		for k := range x {
-			keys = append(keys, k)
+		parts := make([]string, 0, len(typedValue))
+		keys := make([]string, 0, len(typedValue))
+		for key := range typedValue {
+			keys = append(keys, key)
 		}
 		sort.Strings(keys)
-		for _, k := range keys {
-			parts = append(parts, k+": "+displayDepth(x[k], depth+1))
+		for _, key := range keys {
+			parts = append(parts, key+": "+displayDepth(typedValue[key], depth+1))
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	case Range:
 		end := ".."
-		if !x.Inclusive {
+		if !typedValue.Inclusive {
 			end = "..."
 		}
-		return fmt.Sprintf("%d%s%d", x.Start, end, x.End)
+		return fmt.Sprintf("%d%s%d", typedValue.Start, end, typedValue.End)
 	case *Function:
-		return "<fn " + x.Name + ">"
+		return "<fn " + typedValue.Name + ">"
 	case *NativeFunction:
-		return "<native fn " + x.Name + ">"
+		return "<native fn " + typedValue.Name + ">"
 	case *GoonlangClass:
-		return "<type " + x.Name + ">"
+		return "<type " + typedValue.Name + ">"
 	case *GoonlangInstance:
-		return "<" + x.Class.Name + " instance>"
+		return "<" + typedValue.Class.Name + " instance>"
 	case *Module:
 		return "<module>"
 	case *NativeObject:
-		return "<" + x.Kind + ">"
+		return "<" + typedValue.Kind + ">"
 	default:
-		return fmt.Sprint(v)
+		return fmt.Sprint(value)
 	}
 }
 
-func typeName(v Value) string {
-	switch v.(type) {
+func typeName(value Value) string {
+	switch value.(type) {
 	case nil:
 		return "Nil"
 	case bool:
@@ -183,72 +183,72 @@ func typeName(v Value) string {
 	}
 }
 
-func number(v Value) (float64, bool) {
-	switch n := v.(type) {
+func number(value Value) (float64, bool) {
+	switch typedValue := value.(type) {
 	case int64:
-		return float64(n), true
+		return float64(typedValue), true
 	case *big.Int:
-		f, _ := new(big.Float).SetInt(n).Float64()
-		return f, true
+		floatValue, _ := new(big.Float).SetInt(typedValue).Float64()
+		return floatValue, true
 	case float64:
-		return n, true
+		return typedValue, true
 	}
 	return 0, false
 }
 
-func integer(v Value) (*big.Int, bool) {
-	switch n := v.(type) {
+func integer(value Value) (*big.Int, bool) {
+	switch typedValue := value.(type) {
 	case *big.Int:
-		return new(big.Int).Set(n), true
+		return new(big.Int).Set(typedValue), true
 	case int64:
-		return big.NewInt(n), true
+		return big.NewInt(typedValue), true
 	case float64:
-		if math.Trunc(n) == n {
-			if n >= float64(math.MinInt64) && n < float64(math.MaxInt64) {
-				return big.NewInt(int64(n)), true
+		if math.Trunc(typedValue) == typedValue {
+			if typedValue >= float64(math.MinInt64) && typedValue < float64(math.MaxInt64) {
+				return big.NewInt(int64(typedValue)), true
 			}
 		}
 	}
 	return nil, false
 }
 
-func equal(a, b Value) bool {
-	if ai, ok := integer(a); ok {
-		if bi, ok := integer(b); ok {
+func equal(leftValue, rightValue Value) bool {
+	if ai, ok := integer(leftValue); ok {
+		if bi, ok := integer(rightValue); ok {
 			return ai.Cmp(bi) == 0
 		}
 	}
-	if af, ok := number(a); ok {
-		if bf, ok := number(b); ok {
+	if af, ok := number(leftValue); ok {
+		if bf, ok := number(rightValue); ok {
 			return af == bf
 		}
 	}
-	switch x := a.(type) {
+	switch leftVariant := leftValue.(type) {
 	case *Function:
-		y, ok := b.(*Function)
-		return ok && x == y
+		rightFunction, ok := rightValue.(*Function)
+		return ok && leftVariant == rightFunction
 	case *NativeFunction:
-		y, ok := b.(*NativeFunction)
-		return ok && x == y
+		rightNativeFunction, ok := rightValue.(*NativeFunction)
+		return ok && leftVariant == rightNativeFunction
 	case *GoonlangClass:
-		y, ok := b.(*GoonlangClass)
-		return ok && x == y
+		rightGoonlangClass, ok := rightValue.(*GoonlangClass)
+		return ok && leftVariant == rightGoonlangClass
 	case *GoonlangInstance:
-		y, ok := b.(*GoonlangInstance)
-		return ok && x == y
+		rightGoonlangInstance, ok := rightValue.(*GoonlangInstance)
+		return ok && leftVariant == rightGoonlangInstance
 	case *NativeObject:
-		y, ok := b.(*NativeObject)
-		return ok && x == y
+		rightNativeObject, ok := rightValue.(*NativeObject)
+		return ok && leftVariant == rightNativeObject
 	case *Module:
-		y, ok := b.(*Module)
-		return ok && x == y
+		rightModule, ok := rightValue.(*Module)
+		return ok && leftVariant == rightModule
 	case *BoundMethod:
-		y, ok := b.(*BoundMethod)
-		return ok && x == y
+		rightBoundMethod, ok := rightValue.(*BoundMethod)
+		return ok && leftVariant == rightBoundMethod
 	}
-	return reflect.DeepEqual(a, b)
+	return reflect.DeepEqual(leftValue, rightValue)
 }
 
-func runtimeErr(t token.Token, message string) error {
-	return &RuntimeError{Token: t, Message: message}
+func runtimeErr(sourceToken token.Token, message string) error {
+	return &RuntimeError{Token: sourceToken, Message: message}
 }
