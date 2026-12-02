@@ -114,8 +114,16 @@ also provide `put`, `patch`, `delete`, `route`, and `use` for middleware.
 - `time`: `now` and `sleep` (sleep accepts milliseconds)
 - `net.http`: `Server`
 
-Global helpers include `puts`, `print`, `len`, `str`, `int`, `float`, `type`,
-`assert`, `read`, `write`, and `env`. Program arguments are available in `ARGS`.
+Global helpers include `puts`, `print`, `gets`, `len`, `str`, `int`, `float`,
+`type`, `assert`, `read`, `write`, and `env`. `gets()` reads one line from
+standard input and returns it without the line ending. Use `print` first when
+you want to show a prompt. Program arguments are available in `ARGS`.
+
+```goonlang
+print "What is your name? "
+name = gets()
+puts "Hello, #{name}!"
+```
 
 ## License
 

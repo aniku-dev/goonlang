@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,6 +30,30 @@ func requireArgs(name string, args []Value, min, max int, at token.Token) error 
 	return nil
 }
 
+// readInputLine keeps one buffered reader for the interpreter so consecutive
+// calls preserve bytes that a pipe or redirected stream may return together.
+func (interpreter *Interpreter) readInputLine(at token.Token) (string, error) {
+	if interpreter.inputReader == nil {
+		if interpreter.Input == nil {
+			return "", runtimeErr(at, "input stream is not configured")
+		}
+		interpreter.inputReader = bufio.NewReader(interpreter.Input)
+	}
+
+	line, err := interpreter.inputReader.ReadString('\n')
+	if err != nil && err != io.EOF {
+		return "", runtimeErr(at, err.Error())
+	}
+	if err == io.EOF && line == "" {
+		return "", runtimeErr(at, "end of input")
+	}
+
+	// Remove only the line ending; spaces entered by the user are data.
+	line = strings.TrimSuffix(line, "\n")
+	line = strings.TrimSuffix(line, "\r")
+	return line, nil
+}
+
 func (interpreter *Interpreter) installBuiltins() {
 	interpreter.Globals.Define("puts", native("puts", func(interpreter *Interpreter, args []Value, _ map[string]Value, _ token.Token) (Value, error) {
 		for _, value := range args {
@@ -45,6 +70,12 @@ func (interpreter *Interpreter) installBuiltins() {
 			}
 		}
 		return nil, nil
+	}), false)
+	interpreter.Globals.Define("gets", native("gets", func(interpreter *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
+		if err := requireArgs("gets", args, 0, 0, at); err != nil {
+			return nil, err
+		}
+		return interpreter.readInputLine(at)
 	}), false)
 	interpreter.Globals.Define("len", native("len", func(_ *Interpreter, args []Value, _ map[string]Value, at token.Token) (Value, error) {
 		if err := requireArgs("len", args, 1, 1, at); err != nil {

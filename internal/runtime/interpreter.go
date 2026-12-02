@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"math/big"
@@ -22,8 +23,12 @@ type moduleRecord struct {
 }
 
 type Interpreter struct {
-	Out           io.Writer
-	Err           io.Writer
+	Out io.Writer
+	Err io.Writer
+	// Input is the stream read by the built-in gets() function.
+	Input io.Reader
+	// inputReader stays buffered across calls so piped input lines are not lost.
+	inputReader   *bufio.Reader
 	RootDir       string
 	Globals       *Environment
 	modules       map[string]*moduleRecord
@@ -42,7 +47,7 @@ func New(out, errOut io.Writer, entry string) *Interpreter {
 			root = filepath.Dir(abs)
 		}
 	}
-	interpreter := &Interpreter{Out: out, Err: errOut, RootDir: root, modules: map[string]*moduleRecord{}, stdModules: map[string]*Module{}}
+	interpreter := &Interpreter{Out: out, Err: errOut, Input: os.Stdin, RootDir: root, modules: map[string]*moduleRecord{}, stdModules: map[string]*Module{}}
 	interpreter.Globals = NewEnvironment(nil, "")
 	interpreter.installBuiltins()
 	interpreter.installStandardModules()

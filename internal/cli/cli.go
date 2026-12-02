@@ -13,7 +13,7 @@ import (
 	"goonlang/internal/syntax/parser"
 )
 
-const version = "0.1.0-alpha"
+const version = "0.2.0-alpha"
 
 // Run dispatches the CLI and returns a process exit code. -v and --version
 // intentionally share the same behavior to retain the user's short flag.
